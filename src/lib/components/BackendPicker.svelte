@@ -1,9 +1,9 @@
 <script lang="ts">
   import type { BackendForm } from '../backend-form';
   import { api } from '../api';
-  import { languageOptions } from '../languages';
-  import type { BackendKind, Effort } from '../types';
-  import ComboBox from './ComboBox.svelte';
+  import type { BackendKind } from '../types';
+  import AiPicker from './AiPicker.svelte';
+  import LanguagePicker from './LanguagePicker.svelte';
 
   let { form = $bindable() }: { form: BackendForm } = $props();
 
@@ -23,8 +23,6 @@
   // Codex gives the full list for the account, so models it dropped must not linger; the help of the
   // other CLIs only names examples.
   const models = $derived(form.kind === 'codex' && detected.codex?.length ? detected.codex : [...new Set([...(detected[form.kind] ?? []), ...MODELS[form.kind]])]);
-  const languages = languageOptions();
-  const EFFORTS: Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 
   /** How to get each CLI; they sign in with your own account (Codex: your ChatGPT plan). */
   const INSTALL: Record<string, { cmd: string; login: string }> = {
@@ -35,30 +33,11 @@
   let installed = $state<Record<string, boolean> | null>(null);
   api.aiTools().then((t) => (installed = t)).catch(() => {});
   const missing = $derived(installed && form.kind !== 'custom' && installed[form.kind] === false ? INSTALL[form.kind] : null);
-  const tag = (k: string) => (installed && installed[k] === false ? ' — not installed' : '');
 </script>
 
-<div class="grid2">
-  <label>AI
-    <select bind:value={form.kind}>
-      <option value="claude">Claude Code (claude -p){tag('claude')}</option>
-      <option value="codex">OpenAI Codex / ChatGPT (codex exec){tag('codex')}</option>
-      <option value="copilot">GitHub Copilot CLI (copilot -p){tag('copilot')}</option>
-      <option value="custom">Custom command (prompt on stdin)</option>
-    </select>
-  </label>
-  {#if form.kind === 'custom'}
-    <label>Command <input bind:value={form.command} placeholder="ollama run qwen3-coder" spellcheck="false" /></label>
-  {:else}
-    <label>Model <ComboBox bind:value={form.model} options={models} placeholder="CLI default" /></label>
-  {/if}
-  <label title={form.kind === 'custom' ? 'Not supported for custom commands' : 'Claude: --effort. Copilot: --reasoning-effort. Codex: model_reasoning_effort (xhigh/max = high).'}>Reasoning
-    <select bind:value={form.effort} disabled={form.kind === 'custom'}>
-      <option value="">CLI default</option>
-      {#each EFFORTS as e}<option value={e}>{e}</option>{/each}
-    </select>
-  </label>
-  <label>AI writes in <ComboBox bind:value={form.language} options={languages} /></label>
+<div class="ai-row">
+  <AiPicker bind:form {models} {installed} />
+  <LanguagePicker bind:value={form.language} />
 </div>
 {#if missing}
   <div class="tool-missing">

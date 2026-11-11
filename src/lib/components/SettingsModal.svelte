@@ -51,8 +51,8 @@
       {:else if tab === 'prefs'}
         <h3>Opening a repository</h3>
         <label class="toggle"><input type="checkbox" bind:checked={draft.skipStartScreen} /> Skip the start screen: <code>gicio</code> and <code>gicio PATH</code> open the review right away with these defaults</label>
-        <ReviewOptions bind:options={draft.start} idPrefix="settings" />
-        <p class="muted small">The AI used by default is set in the AI tab. During a review, “Start over ▾” changes all of this for the current review.</p>
+        <div class="form-rows"><ReviewOptions bind:options={draft.start} idPrefix="settings" /></div>
+        <p class="muted small">The AI used by default is set in the AI tab. During a review, “Review ▾ → Review settings” changes all of this for the current review.</p>
         <h3>Reviewing</h3>
         <div class="prefs">
           <label>Default diff layout

@@ -44,8 +44,9 @@ Gicio (roughly "GHEE-cho") is a playful, affectionate way to say "all good" in P
 ## How it works
 
 1. Point gicio at a repository and choose what to review: **uncommitted changes** (staged, unstaged
-   and new files) or **everything since a branch or commit** (e.g. an AI's branch against `main`).
-   Optionally say what the change was supposed to do, so the AI can compare the two.
+   and new files) or **everything since a branch or commit** (e.g. an AI's branch against `main`),
+   and how to split it: AI-planned steps of the size you like, or file by file. Optionally say what
+   the change was supposed to do, so the AI can compare the two.
 2. The AI reads the whole diff and plans **review steps**: one feature at a time, a large feature split
    into several steps (shown nested under it), ordered so that understanding builds up
    (types → logic → wiring → tests). A big hunk or a new file can be split across steps. The AI adds
@@ -59,8 +60,10 @@ Gicio (roughly "GHEE-cho") is a playful, affectionate way to say "all good" in P
    for later**, where the AI can take all of it in one go.
 5. When the AI edits code, gicio re-reads the working tree. Changed hunks stay in their step, and new
    code becomes a follow-up step (after the discussed step, or at the end for issues resolved later).
+6. When every line is accepted, gicio asks what to do with the change: leave git alone, stage it,
+   commit it, or add it to the last commit.
 
-Nothing is committed, ever. The AI only edits your working tree, and only when you let it.
+Nothing is committed unless you say so. The AI only edits your working tree, and only when you let it.
 
 ## Features
 
@@ -69,6 +72,7 @@ Nothing is committed, ever. The AI only edits your working tree, and only when y
   finished steps are struck through and stamped "Done".
 - Choose how the AI splits the change: few large steps, balanced, many small steps, or in your own
   words ("10 steps", "as few as possible"). Set it when starting a review or in Review settings.
+  **Re-plan remaining steps** (in the **Review** menu) plans again only the steps you have not started.
 - Side-by-side or unified diff (added and deleted files are always unified), with syntax highlighting
   and word-level highlights of what changed inside a line. Whitespace-only changes can be ignored.
 - More context on demand: 20 more lines above or below a hunk, or the whole enclosing function
@@ -86,16 +90,33 @@ Nothing is committed, ever. The AI only edits your working tree, and only when y
   on screen are highlighted, and the file under your pointer is highlighted more subtly. The selected
   step also lists its files right under it in the step list.
 - Sticky file bar while scrolling, with one-click "Accept file" / "Accept this part". Accepted files
-  collapse, and anything accepted can be taken back ("↺ Unaccept" on a hunk, file or step, also from
-  the step list). Jump between files with `f` / `Shift+F`.
-- Back / forward navigation (⌘− / ⌘+), undo for marks (`z`), "Start over" in the **Review** menu
-  (discards the review's progress and goes back to the start screen).
+  collapse (`x` folds or unfolds the current one), and anything accepted can be taken back
+  ("↺ Unaccept" on a hunk, file or step, also from the step list). Jump between files with `f` /
+  `Shift+F`, between hunks with `j` / `k`, and to the next step with pending lines with `Space`.
+- "Accept rest" (`Shift+A`) accepts everything left in the step and moves on to the next one.
+- When only lines with nothing to review are left in a file (blank lines, lone brackets like `}` or
+  `});`), gicio offers to accept the whole file. You can make it always do that, or never ask.
+- Back / forward navigation (⌘− / ⌘+), undo for marks (`z`), and **Reload from disk** (`r`).
+- The **Review** menu holds everything about the review as a whole: **Review settings** (what to
+  review, staging, order and number of steps, whitespace, AI; optionally saved as defaults for new
+  reviews), **Finish review**, **Start over** (discards the review's progress and goes back to the
+  start screen, with its choices filled in) and **Open another repository**. A different base in
+  Review settings opens a separate review; the progress of the previous one is kept and comes back
+  when you switch back.
+- The status bar shows the progress (accepted, later, pending lines), the language server's state
+  (click it to install a missing one) and the AI in use, with its model, reasoning and the number of
+  project instruction files it gets.
 
 **From review to commit**
 - Optionally **stage what you accept**. Accepted lines go to the git index, including parts of files,
   and nothing else does, so you can commit exactly what you reviewed. Choose it on the start screen
   (for uncommitted changes); everything previously staged is unstaged first.
-- **Commit** dialog with an AI-suggested message for what is staged.
+- **Commit…** in the top bar (when accepted lines are staged) with an AI-suggested message for what
+  is staged.
+- **Finish review**: opens by itself when the last line is accepted, or any time from the **Review**
+  menu. Choose **Do nothing**, **Stage**, **Commit** or **Amend last commit** (its message comes
+  prefilled); for a commit the AI suggests a message. Only accepted lines are staged or committed,
+  even if the review is not finished. Then **Apply** and keep reviewing, or **Apply and close gicio**.
 - **Export** the review (progress, summary, task and requirements, discussions, open findings) as markdown.
 
 **Talking to the AI**
@@ -116,13 +137,18 @@ Nothing is committed, ever. The AI only edits your working tree, and only when y
 - A **Whole change** conversation for questions about the change as a whole, with a one-click
   **summary**: what it does, how, risks, and where to look closely.
 - Backends: Claude Code (`claude -p`), OpenAI Codex (`codex exec`), GitHub Copilot CLI (`copilot -p`)
-  or a custom command that reads the prompt on stdin. Model and reasoning effort are configurable,
-  also in the middle of a review.
+  or a custom command that reads the prompt on stdin. The CLI, the model and the reasoning effort
+  are one field that opens them as three columns side by side, each picked on its own (keyboard:
+  arrows between and within the columns, Enter or Esc to close); they can be changed in the middle
+  of a review too.
 - Project instructions and skills are respected: `CLAUDE.md`, `AGENTS.md`,
   `.github/copilot-instructions.md`, `.github/instructions/`, `.cursor/rules`, `GEMINI.md` and skills
   in `.claude/skills`, `.agents/skills`, `.codex/skills` and `.github/skills`. Whatever the chosen CLI
   does not read by itself is added to the prompt. Your own standing instructions from Settings come on top.
-- Answers are instructed to be short and strictly on topic.
+- Answers are instructed to be short and strictly on topic. File paths in answers (`src/lib.rs:42`,
+  also partial ones like `lsp/client.rs`) are links that open the file at that line.
+- The AI of the current review (engine, model, reasoning) can be switched from the status bar; the
+  same dialog lists the project instruction files it gets.
 
 **Catching slop**
 - **Check the change against the task**: a diff shows what was done, not what was skipped. Type or paste
@@ -160,26 +186,47 @@ Nothing is committed, ever. The AI only edits your working tree, and only when y
 **Settings**
 - Default AI, model (with the models the installed CLI names in its help suggested), reasoning and the
   language the AI writes in (your system's language by default); your own instructions for the AI;
-  preferences (default layout,
-  default order, auto-advance, notes expanded, hover delay…).
+  preferences (default layout, default order, auto-advance after "Accept rest", what to do with
+  lines that have nothing to review, what happens to accepted lines after a rename, AI notes
+  expanded, asking before "Start over", offering to install a missing language server, hover delay…).
 - Side panels can be resized by dragging their edge (double-click for the default width) and hidden
   with the buttons at both ends of the top bar or `b` / `Shift+B`. Both are remembered.
 - Every keyboard shortcut can be changed, and every action has at least two of them. Modifier + arrow
-  keys are left to text editing (jumping by word or line, selecting with Shift).
+  keys are left to text editing (jumping by word or line, selecting with Shift). `?` or `F1` shows
+  them all.
 
 ## Screenshots
 
 | | |
 |---|---|
-| ![Start screen](docs/screenshots/start.png) | ![Chat with a summary of the change](docs/screenshots/chat.png) |
-| Start: what to review, in which order, with which AI | Chat about the whole change, with a generated summary |
-| ![File tree and unified diff](docs/screenshots/files.png) | ![Built-in editor](docs/screenshots/file.png) |
-| File tree with progress, unified layout | Built-in editor with rust-analyzer |
-| ![Settings: shortcuts](docs/screenshots/settings.png) | |
-| Every shortcut is configurable | |
+| ![Start screen](docs/screenshots/start.png) | ![Picking the AI, model and reasoning](docs/screenshots/start-ai.png) |
+| Start: which changes, what happens to accepted ones, the steps, the task and the AI | CLI, model and reasoning side by side |
+| ![Chat with a summary of the change](docs/screenshots/chat.png) | ![File tree and unified diff](docs/screenshots/files.png) |
+| Conversation about the whole change, with a generated summary | File tree with progress, unified layout |
+| ![Built-in editor](docs/screenshots/file.png) | ![Settings: shortcuts](docs/screenshots/settings.png) |
+| Built-in editor with rust-analyzer | Every shortcut is configurable |
 
 The screenshots show a review of doppio (`cargo install doppio-bar`), a small macOS menu bar app,
 done with Claude Code. All AI texts in them are real output.
+
+## Videos
+
+- [shelf (Rust), 1.5 min](docs/videos/shelf-rust.mp4): AI-planned steps, accepting whole items, a
+  question about two lines that the AI answers and fixes, checking the change against the task,
+  `cargo clippy` and an AI review as findings, searching the project.
+- [warehouse (C#), 1 min](docs/videos/warehouse-csharp.mp4): uncommitted changes staged as they
+  are accepted, few large steps, `dotnet build` warnings as findings, an AI fix, and the commit with
+  an AI-written message at the end.
+
+Waiting for the AI is cut out; everything else is real time and real AI output.
+
+## Demo projects
+
+[`demo/`](demo/README.md) holds two small programs, one in Rust and one in C#, each with a change
+"written by an AI agent" that looks fine at first sight and hides missing requirements, unrequested
+extras, bugs and linter warnings. `demo/setup.sh` turns them into ready-to-review repositories. The
+demo README has scenarios for showing every part of gicio and a list of what is hidden in the
+changes.
 
 ## Installation
 
@@ -268,10 +315,17 @@ gicio --start                  # skip the start screen, review uncommitted chang
 gicio --fresh                  # ignore what is remembered: start screen with defaults, no saved review
 ```
 
-Tick "Remember these choices" on the start screen and `gicio` opens the review straight away from
-then on. `--fresh` ignores those choices for one run without changing them. The saved review of what
-you then open is moved aside (next to it in `.git/gicio/`) instead of being continued. Everything the start screen asks (what to review, staging, order, AI) can be changed during a
-review from the **Start over ▾** menu, and the defaults in Settings → Preferences.
+The start screen asks six short questions: the repository (the last ones you opened are one click
+away), which changes, what happens to accepted changes (remembered in gicio, or staged in git for
+uncommitted changes), the steps, the task and the AI. Hover a choice for what it does; ⌘↵ (Ctrl+↵)
+starts the review. **Remember as defaults** makes the choices (everything but the repository and
+the task) the starting point of new reviews; they can also be edited in Settings → Preferences.
+
+With **Skip the start screen** in Settings → Preferences, `gicio` opens the review straight away
+with the defaults. `--fresh` ignores the defaults for one run without changing them, and the saved
+review of what you then open is moved aside (next to it in `.git/gicio/`) instead of being
+continued. Everything the start screen asks can be changed during a review in
+**Review ▾ → Review settings**.
 
 For working on gicio itself, `npm install && npm run tauri dev` gives hot reload, and
 `npm run tauri build` makes the installers for your system (a macOS app bundle, `.deb`/`.rpm`/AppImage,

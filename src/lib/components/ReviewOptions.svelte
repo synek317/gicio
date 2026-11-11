@@ -1,60 +1,59 @@
 <script lang="ts">
   import { api } from '../api';
   import type { StartOptions } from '../start-options';
-  import StepCountPicker from './StepCountPicker.svelte';
+  import StepsPicker from './StepsPicker.svelte';
 
+  /** What to review, what happens to accepted lines and how the review is split, as rows of a form. */
   let { options = $bindable(), repo = null, idPrefix = 'opt' }: { options: StartOptions; repo?: string | null; idPrefix?: string } = $props();
   let refs = $state<string[]>([]);
+  /** One-click bases; branches the repository does not have are left out once its refs are known. */
+  const QUICK = ['main', 'master', 'origin/main', 'HEAD~1'];
+  const quick = $derived(QUICK.filter((r) => r === 'HEAD~1' || !refs.length || refs.includes(r)));
+  const uncommitted = $derived(options.scope === 'uncommitted');
 
   $effect(() => {
     const r = repo;
     if (!r) return;
     api.listRefs(r).then((x) => (refs = x)).catch(() => (refs = []));
   });
+
+  function since(base?: string) {
+    options.scope = 'since';
+    if (base) options.base = base;
+  }
 </script>
 
-<fieldset>
-  <legend>What to review</legend>
-  <label class="choice"><input type="radio" bind:group={options.scope} value="uncommitted" />
-    <span><strong>Uncommitted changes</strong><br /><span class="muted small">Staged, unstaged and new files, compared to HEAD.</span></span>
-  </label>
-  <label class="choice"><input type="radio" bind:group={options.scope} value="since" />
-    <span><strong>Everything since a branch or commit</strong><br /><span class="muted small">Commits on top of it plus uncommitted changes, e.g. an AI's branch against <code>main</code>.</span></span>
-  </label>
-  {#if options.scope === 'since'}
-    <div class="indent">
-      <input bind:value={options.base} list="{idPrefix}-refs" spellcheck="false" placeholder="main" />
+<div class="form-row">
+  <span class="form-key">Changes</span>
+  <div class="form-val">
+    <label class="choice"><input type="radio" bind:group={options.scope} value="uncommitted" />
+      <span><strong>Uncommitted only</strong> <span class="muted small">staged, unstaged and new files</span></span>
+    </label>
+    <div class="since-row">
+      <label class="choice"><input type="radio" bind:group={options.scope} value="since" /><strong>Since</strong></label>
+      <input class="base" bind:value={options.base} onfocus={() => since()} list="{idPrefix}-refs" spellcheck="false" placeholder="main" aria-label="Branch, tag or commit" title="Commits on top of it plus uncommitted changes, e.g. an AI's branch against main" />
       <datalist id="{idPrefix}-refs">{#each refs as r}<option value={r}></option>{/each}</datalist>
-      <div class="chips">{#each ['main', 'master', 'origin/main', 'HEAD~1'] as r}<button class="chip" onclick={() => (options.base = r)}>{r}</button>{/each}</div>
+      {#each quick as r (r)}<button class="link" onclick={() => since(r)}>{r}</button>{/each}
     </div>
-  {/if}
-</fieldset>
+  </div>
+</div>
 
-<fieldset>
-  <legend>Accepted changes</legend>
-  <label class="choice"><input type="radio" bind:group={options.stage} value="memory" />
-    <span><strong>Remember them in gicio only</strong><br /><span class="muted small">Your git index is not touched.</span></span>
-  </label>
-  <label class="choice" class:disabled={options.scope !== 'uncommitted'}><input type="radio" bind:group={options.stage} value="index" disabled={options.scope !== 'uncommitted'} />
-    <span><strong>Stage them in git</strong><br /><span class="muted small">
-      {#if options.scope !== 'uncommitted'}Only for uncommitted changes.{:else}Accepted lines are staged (also parts of files), everything else is not, so you can commit exactly what you reviewed.
-      <span class="warn-text">Everything currently staged is unstaged first.</span>{/if}
-    </span></span>
-  </label>
-</fieldset>
-
-<fieldset>
-  <legend>Order of review</legend>
-  <label class="choice"><input type="radio" bind:group={options.order} value="ai" />
-    <span><strong>Logical steps planned by AI</strong><br /><span class="muted small">Groups related changes (also parts of files) and orders them so each step builds on the previous one. Takes a minute; you can start file by file meanwhile.</span></span>
-  </label>
-  {#if options.order === 'ai'}
-    <div class="indent">
-      <span class="muted small">Number of steps</span>
-      <StepCountPicker bind:value={options.steps} />
+<div class="form-row">
+  <span class="form-key">Accepted changes</span>
+  <div class="form-val">
+    <div class="seg">
+      <button class:active={!uncommitted || options.stage === 'memory'} title="Accepted lines are remembered by gicio only; your git index is not touched." onclick={() => (options.stage = 'memory')}>Remembered in gicio</button>
+      <button
+        class:active={uncommitted && options.stage === 'index'}
+        disabled={!uncommitted}
+        title={uncommitted ? 'Accepted lines (also parts of files) go to the git index and nothing else does, so you can commit exactly what you reviewed.' : 'Only for uncommitted changes.'}
+        onclick={() => (options.stage = 'index')}>Staged in git</button>
     </div>
-  {/if}
-  <label class="choice"><input type="radio" bind:group={options.order} value="files" />
-    <span><strong>File by file</strong><br /><span class="muted small">No planning.</span></span>
-  </label>
-</fieldset>
+    {#if uncommitted && options.stage === 'index'}<span class="warn-text small">Everything staged now is unstaged first.</span>{/if}
+  </div>
+</div>
+
+<div class="form-row">
+  <span class="form-key">Steps</span>
+  <div class="form-val"><StepsPicker bind:order={options.order} bind:steps={options.steps} /></div>
+</div>

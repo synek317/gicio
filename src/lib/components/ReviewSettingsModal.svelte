@@ -53,9 +53,17 @@
     <h2>Review settings</h2>
     <p class="muted small"><code>{snap.repo}</code></p>
     <div class="settings-body">
-      <ReviewOptions bind:options repo={snap.repo} idPrefix="review" />
-      <label class="toggle"><input type="checkbox" bind:checked={ignoreWhitespace} /> Ignore whitespace-only changes</label>
-      <BackendPicker bind:form />
+      <div class="form-rows">
+        <ReviewOptions bind:options repo={snap.repo} idPrefix="review" />
+        <div class="form-row">
+          <span class="form-key">Diff</span>
+          <div class="form-val"><label class="toggle"><input type="checkbox" bind:checked={ignoreWhitespace} /> Ignore whitespace-only changes</label></div>
+        </div>
+        <div class="form-row">
+          <span class="form-key">AI</span>
+          <div class="form-val"><BackendPicker bind:form /></div>
+        </div>
+      </div>
       {#if baseOf(options) !== baseOf(initial)}
         <p class="warn-text small">A different base opens a separate review (your progress on this one is kept and comes back when you switch back).</p>
       {/if}

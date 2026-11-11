@@ -1,0 +1,5 @@
+Add tags and search
+
+Bookmarks can carry tags (`shelf add URL --tag rust`), `shelf search` finds
+bookmarks by title, address or tag, and `shelf tags` lists the tags in use.
+Also adds `shelf stats` with a summary of the collection.
