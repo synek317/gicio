@@ -1,4 +1,4 @@
-use super::{compare, line_signature, similarity, fallback_plan, reconcile, Chunk, ChunkOrigin, Coverage, FollowUp, HunkRef, LineKey, Mark, MarkStatus, PlannedChunk, ReviewState, Snapshot};
+use super::{library_kind_on_disk, FileSplit, compare, line_signature, similarity, fallback_plan, reconcile, Chunk, ChunkOrigin, Coverage, FollowUp, HunkRef, LineKey, Mark, MarkStatus, PlannedChunk, ReviewState, Snapshot};
 use super::{Anchor, Message, Thread, ThreadStatus};
 use crate::ai::AiBackend;
 use crate::diff::{load_diff, FileDiff, Hunk, Side};
@@ -79,7 +79,8 @@ impl Session {
             session.install_files(files, None);
         } else {
             session.files = files;
-            session.apply_plan(Vec::new(), fallback_plan(&session.files), false);
+            let plan = session.plan_without_ai();
+            session.apply_plan(Vec::new(), plan, false);
             session.state.line_signature = signature;
         }
         session.sync_commit_intent();
@@ -126,6 +127,7 @@ impl Session {
             planning: self.planning,
             planned_by_ai: self.state.planned_by_ai,
             step_count: self.state.step_count.clone(),
+            file_split: self.state.file_split,
             can_undo: !self.undo.is_empty(),
             notice: self.notice.clone(),
             last_chunk: self.state.last_chunk.clone(),
@@ -243,16 +245,17 @@ impl Session {
     /// Throws away all marks, chunks and discussions and starts with a file-by-file queue.
     pub fn reset(&mut self) {
         let st = &self.state;
-        let (stage_mode, diff_options, step_count, intent) = (st.stage_mode, st.diff_options, st.step_count.clone(), st.intent.clone());
+        let (stage_mode, diff_options, step_count, file_split, intent) = (st.stage_mode, st.diff_options, st.step_count.clone(), st.file_split, st.intent.clone());
         self.state = ReviewState::new(st.repo.clone(), st.base_ref.clone(), st.base_commit.clone(), st.backend.clone());
         self.state.intent = intent;
         self.intent_error = None;
         self.state.stage_mode = stage_mode;
         self.state.step_count = step_count;
+        self.state.file_split = file_split;
         self.state.diff_options = diff_options;
         self.undo.clear();
         let _ = self.sync_index(None);
-        let plan = fallback_plan(&self.files);
+        let plan = self.plan_without_ai();
         self.apply_plan(Vec::new(), plan, false);
     }
 
@@ -380,11 +383,20 @@ impl Session {
         self.save()
     }
 
-    /// Replaces the queue with one step per file; marks are kept (they belong to lines).
-    pub fn plan_by_files(&mut self) {
-        let plan = fallback_plan(&self.files);
+    /// Replaces the queue with one step per file, directory or library; marks are kept (they belong to lines).
+    pub fn plan_by_files(&mut self, split: FileSplit) {
+        self.state.file_split = split;
+        let plan = self.plan_without_ai();
         self.apply_plan(Vec::new(), plan, false);
         self.state.planned_by_ai = false;
+    }
+
+    /// Steps split the way the reviewer chose, without asking the AI.
+    fn plan_without_ai(&self) -> Vec<PlannedChunk> {
+        let root = self.state.repo.path();
+        let mut kinds: HashMap<String, Option<&'static str>> = HashMap::new();
+        let kind_of_dir = |dir: &str| *kinds.entry(dir.to_string()).or_insert_with(|| library_kind_on_disk(&root.join(dir)));
+        fallback_plan(&self.files, self.state.file_split, kind_of_dir)
     }
 
     pub fn set_last_chunk(&mut self, chunk: Option<ChunkId>) {

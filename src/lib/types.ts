@@ -25,16 +25,17 @@ export type ChangeStatus = 'pending' | 'accepted' | 'rejected';
 export interface AgentChange { id: string; title: string; by: string; thread: string | null; files: string[]; status: ChangeStatus }
 export interface Thread { id: string; chunk: string | null; anchor: Anchor | null; status: ThreadStatus; allowEdits: boolean; messages: Message[]; busy: boolean }
 
-export type BackendKind = 'claude' | 'codex' | 'copilot' | 'custom';
-export type Engine = { kind: 'claude' | 'codex' | 'copilot' } | { kind: 'custom'; command: string };
+/** `none`: the review runs without AI. */
+export type BackendKind = 'claude' | 'codex' | 'copilot' | 'custom' | 'none';
+export type Engine = { kind: 'claude' | 'codex' | 'copilot' | 'none' } | { kind: 'custom'; command: string };
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export interface AiBackend { engine: Engine; model: string | null; effort: Effort | null; language: string }
 export interface InstructionFile { path: string; kind: string; skill: [string, string] | null; native: boolean }
 export type JobKind = 'ask' | 'plan' | 'chat' | 'summary' | 'review' | 'aiReview' | 'intentCheck' | 'fix' | 'commit' | 'tool';
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
 export interface JobInfo { id: string; kind: JobKind; status: JobStatus; title: string; thread: string | null; log: string[] }
-/** `ask`: the AI answers now; `later`: left for the "resolve later" step. */
-export type SendMode = 'ask' | 'later';
+/** `ask`: the AI answers now; `later`: left for the "resolve later" step; `note`: kept open, without AI. */
+export type SendMode = 'ask' | 'later' | 'note';
 export type StageMode = 'memory' | 'index';
 /** What to do with the accepted changes once the review is finished. */
 export type FinishAction = 'nothing' | 'stage' | 'commit' | 'amend';
@@ -55,6 +56,8 @@ export type Tool = 'fmt' | 'clippy' | 'clippyFix' | 'dotnetFormat' | 'dotnetBuil
 export interface Symbol { name: string; kind: number; start: number; end: number }
 /** How many review steps the AI should plan. */
 export type StepCount = { kind: 'few' | 'balanced' | 'many' } | { kind: 'custom'; wish: string };
+/** How the steps are split when the AI does not plan them: one per file, directory or library. */
+export type FileSplit = 'file' | 'directory' | 'library';
 
 export interface Snapshot {
   version: number;
@@ -77,6 +80,7 @@ export interface Snapshot {
   planning: boolean;
   plannedByAi: boolean;
   stepCount: StepCount;
+  fileSplit: FileSplit;
   canUndo: boolean;
   notice: string | null;
   lastChunk: string | null;

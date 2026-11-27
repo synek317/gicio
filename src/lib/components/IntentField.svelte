@@ -4,7 +4,7 @@
   import { app } from '../state.svelte';
 
   /** Where the reviewer says what the change was supposed to do: typed, pasted or from a file. */
-  let { value = $bindable(), id }: { value: string; id: string } = $props();
+  let { value = $bindable(), id, disabled = false }: { value: string; id: string; disabled?: boolean } = $props();
 
   async function load() {
     const path = await open({ multiple: false });
@@ -17,5 +17,5 @@
   }
 </script>
 
-<textarea {id} class="intent-text" bind:value rows="4" placeholder="The task, the prompt you gave the agent or the issue. If this stays empty, the commit messages of the change are used, if there are any."></textarea>
-{#if inTauri}<button class="ghost small intent-load" onclick={load}>Load from file…</button>{/if}
+<textarea {id} {disabled} class="intent-text" bind:value rows="4" placeholder={disabled ? 'Not used without an AI.' : 'The task, the prompt you gave the agent or the issue. If this stays empty, the commit messages of the change are used, if there are any.'}></textarea>
+{#if inTauri}<button class="ghost small intent-load" {disabled} onclick={load}>Load from file…</button>{/if}

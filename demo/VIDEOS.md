@@ -29,12 +29,12 @@ Code with the CLI's default model, unless a shot says otherwise.
 | 7 | Go to the search step and open the AI note (?) on the `drain` line. Select the `if` with `results.drain(MAX_RESULTS - 1..)`, type "How many results does this keep when there are 25 matches?", **Start conversation** with "AI may edit code" ticked. | The answer: 19, not 20, and the fix |
 | 8 | **Show changes** under the answer. | Only what the AI changed: `truncate(MAX_RESULTS)` and a new test |
 | 9 | **Accept** the AI change. | The fixed line in the diff, counted as reviewed |
-| 10 | Select `fields[0].parse().unwrap()` in `src/line.rs`, type "Panics on a damaged file", **Add for later**. | The conversation waits in "Resolve issues left for later" |
+| 10 | Select `fields[0].parse().unwrap()` in `src/line.rs`, type "Panics on a damaged file", **Add for later**. | The conversation waits in "To do" |
 | 11 | **Task** tab → **Check the change against the task**. | `shelf import` missing; search ignoring case, tag order and old files partly done; `shelf stats` not asked for |
 | 12 | **Findings** tab → **AI review everything**. | Findings next to the code: the `unwrap`, "added" after a failed save, the ignored `create_dir_all` error |
-| 13 | **Tools ▾ → cargo clippy → findings**. | `len_zero`, `needless_range_loop` and the unused `top_tag` as findings |
+| 13 | **⌘K → cargo clippy → findings** (it also runs by itself when the review opens). | `len_zero`, `needless_range_loop` and the unused `top_tag` as findings |
 | 14 | ⇧⌘F, search `unwrap`. | Matches across the project in the sidebar |
-| 15 | Open **Resolve issues left for later**, **Let the AI resolve them**. | The AI change for the `unwrap`, ready to review |
+| 15 | Open **To do**, filter **Conversations**, **Let the AI handle them**. | The AI change for the `unwrap`, ready to review |
 
 ## Video 2: warehouse (C#), the language server and the way to a commit
 
@@ -46,7 +46,7 @@ Code with the CLI's default model, unless a shot says otherwise.
 | 2 | **Start review**. | Few, larger steps; csharp-ls starting in the status bar |
 | 3 | In the orders step, click **✓ class OrderService**, then **✓ method PlaceOrderAsync**. | Whole items accepted at once |
 | 4 | Point at `DiscountFor` in `OrderService.cs` and press F2; rename it to `CalculateDiscount`. *Needs the mouse pointer on the name.* | Every use renamed across the solution, accepted lines still accepted |
-| 5 | **Tools ▾ → dotnet build → findings**. | CS8602 (the null coupon) and CS0168 (the swallowed exception) next to the code |
+| 5 | **⌘K → dotnet build → findings** (it also runs by itself when the review opens). | CS8602 (the null coupon) and CS0168 (the swallowed exception) next to the code |
 | 6 | On the CS8602 finding, **Fix**. | The AI change; **Accept** it |
 | 7 | In `OrderLine.cs`, **✎ Edit** (`e`) on the badly spaced hunk; fix the spacing by hand; save. | Own edits count as accepted |
 | 8 | **Task** tab → **Check the change against the task**. | Coupons from `coupons.csv` and thread safety missing; "nothing is taken out of stock" partly done |

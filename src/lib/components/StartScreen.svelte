@@ -10,7 +10,6 @@
   import type { StartOptions } from '../start-options';
   import { stepCountReady } from '../step-count';
   const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
-  import BackendPicker from './BackendPicker.svelte';
   import IntentField from './IntentField.svelte';
   import ReviewOptions from './ReviewOptions.svelte';
 
@@ -24,6 +23,7 @@
   let form = $state<BackendForm>({ ...(draft?.form ?? settings.value.defaultBackend) });
   /** Saves the choices (not the repository or the task) as the defaults for new reviews. */
   let remember = $state(false);
+  const noAi = $derived(form.kind === 'none');
   let opening = $state(false);
   let error = $state('');
   /** `--fresh`: the review about to open must not continue the saved one. */
@@ -72,7 +72,7 @@
     }
   }
 
-  const canStart = $derived(!!recent.repo && !(options.scope === 'since' && !options.base) && !(options.order === 'ai' && !stepCountReady(options.steps)) && !opening);
+  const canStart = $derived(!!recent.repo && !(options.scope === 'since' && !options.base) && !(options.order === 'ai' && !noAi && !stepCountReady(options.steps)) && !opening);
   const name = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 </script>
 
@@ -96,25 +96,20 @@
         </div>
       </div>
 
-      <ReviewOptions bind:options repo={recent.repo || null} idPrefix="start" />
+      <ReviewOptions bind:options bind:form repo={recent.repo || null} idPrefix="start" />
 
       <div class="form-row">
-        <label class="form-key" for="start-intent">The task</label>
-        <div class="form-val intent-field">
-          <IntentField id="start-intent" bind:value={intent} />
-          <span class="muted small">Optional: what the change should do. Without it, the AI goes by the commit messages.</span>
+        <label class="form-key" for="start-intent">Description</label>
+        <div class="form-val intent-field" class:disabled={noAi}>
+          <IntentField id="start-intent" bind:value={intent} disabled={noAi} />
+          <span class="muted small">{noAi ? 'Off without an AI: only the AI checks the change against the description.' : 'Optional: what the change should do. Without it, the AI goes by the commit messages.'}</span>
         </div>
-      </div>
-
-      <div class="form-row">
-        <span class="form-key">AI</span>
-        <div class="form-val"><BackendPicker bind:form /></div>
       </div>
     </div>
 
     {#if error}<div class="error">{error}</div>{/if}
     <footer class="start-foot">
-      <label class="toggle" title="Use these choices (everything except the repository and the task) for new reviews. To open reviews without this screen, see Settings → Preferences.">
+      <label class="toggle" title="Use these choices (everything except the repository and the description) for new reviews. To open reviews without this screen, see Settings → Preferences.">
         <input type="checkbox" bind:checked={remember} /> Remember as defaults
       </label>
       <span class="spacer"></span>

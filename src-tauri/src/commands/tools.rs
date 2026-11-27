@@ -36,7 +36,7 @@ async fn lint(app: &AppHandle, state: &State<'_, AppState>, title: &str, source:
     let mut s = state.session()?;
     let n = s.set_tool_findings(source, diags);
     publish(app, &s);
-    Ok(format!("{title}: {n} finding(s) in changed files"))
+    Ok(format!("{title}: {n} finding(s) in changed files, in To do and next to the code"))
 }
 
 /// A tool that edits code: records what it changes, to look at and keep or undo.
@@ -48,5 +48,5 @@ async fn fix(app: &AppHandle, state: &State<'_, AppState>, title: &str, report: 
     s.refresh(None).map_err(|e| e.to_string())?;
     let changed = s.record_change(before, title, title, None).is_some();
     publish(app, &s);
-    Ok(if changed { format!("{report}; see its changes under “AI changes” in the steps list") } else { format!("{report}; nothing changed") })
+    Ok(if changed { format!("{report}; see its changes in To do") } else { format!("{report}; nothing changed") })
 }

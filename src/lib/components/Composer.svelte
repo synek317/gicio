@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { app } from '../state.svelte';
   import type { SendMode } from '../types';
   import EditHint from './EditHint.svelte';
   import SendButtons from './SendButtons.svelte';
@@ -52,12 +53,12 @@
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       e.stopPropagation();
-      submit('ask');
+      submit(app.aiOn ? 'ask' : 'note');
     }
   }
 </script>
 
 <textarea class:reply={oneLine} bind:this={input} bind:value={body} onkeydown={key} rows={expanded ? 3 : 1} {placeholder}></textarea>
 {#if expanded}
-  <div class="send-row"><EditHint bind:checked={allowEdits} /><span class="spacer"></span><SendButtons send={submit} disabled={sending} small={reply} {reply} /></div>
+  <div class="send-row">{#if app.aiOn}<EditHint bind:checked={allowEdits} />{/if}<span class="spacer"></span><SendButtons send={submit} disabled={sending} small={reply} {reply} /></div>
 {/if}

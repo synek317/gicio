@@ -1,10 +1,13 @@
 import { api } from './api';
-import { acceptRestAndNext, back, closeEditor, editFocused, focusChat, forward, go, markTarget, moveChunk, moveFocus, nextPendingChunk, openComposer, run } from './actions';
+import { acceptRestAndNext, back, closeEditor, editFocused, focusChat, forward, go, markTarget, moveChunk, moveFocus, openComposer, run } from './actions';
+import { nextThing } from './next-thing';
 import { settings } from './app-settings.svelte';
 import { jumpFile, toggleCurrentFile } from './files-nav';
 import { closeFind, find, findStep, openFind } from './find.svelte';
 import { comboOf, type ActionId } from './keymap';
+import { togglePalette } from './palette.svelte';
 import { togglePanel } from './panels.svelte';
+import { setLayout } from './layout';
 import { openProjectSearch } from './project-search.svelte';
 import { app } from './state.svelte';
 
@@ -13,7 +16,7 @@ const handlers: Record<ActionId, () => void> = {
   prevHunk: () => moveFocus(-1),
   nextChunk: () => moveChunk(1),
   prevChunk: () => moveChunk(-1),
-  nextPending: () => nextPendingChunk(),
+  nextPending: () => nextThing(),
   nextFile: () => jumpFile(1),
   prevFile: () => jumpFile(-1),
   collapseFile: () => toggleCurrentFile(),
@@ -27,8 +30,8 @@ const handlers: Record<ActionId, () => void> = {
     else app.toast('Point at a symbol (language server running) and press F2, or right-click it.');
   },
   edit: () => editFocused(),
-  toggleLayout: () => (app.layout = app.layout === 'split' ? 'unified' : 'split'),
-  laterView: () => go({ kind: 'later' }),
+  toggleLayout: () => setLayout(app.layout === 'split' ? 'unified' : 'split'),
+  laterView: () => go({ kind: 'todo' }),
   undo: () => run(api.undo()),
   reload: () => run(api.refresh()),
   back: () => back(),
@@ -40,14 +43,20 @@ const handlers: Record<ActionId, () => void> = {
   searchProject: () => openProjectSearch(),
   toggleLeftPanel: () => togglePanel('left'),
   toggleRightPanel: () => togglePanel('right'),
+  palette: () => togglePalette(false),
   settings: () => (settings.open = true),
-  help: () => (app.showHelp = !app.showHelp),
+  help: () => togglePalette(true),
 };
 
 /** Actions that also work while typing (in the editor or a text box). */
-const WHILE_TYPING: ActionId[] = ['back', 'forward', 'settings', 'find', 'findNext', 'findPrev', 'searchProject'];
+const WHILE_TYPING: ActionId[] = ['back', 'forward', 'settings', 'palette', 'find', 'findNext', 'findPrev', 'searchProject'];
 /** Actions a code editor hands over to the app instead of running its own (its search panel). */
-const FROM_EDITOR: ActionId[] = ['find', 'findNext', 'findPrev', 'searchProject'];
+const FROM_EDITOR: ActionId[] = ['find', 'findNext', 'findPrev', 'searchProject', 'palette'];
+
+/** Runs a keyboard action as if its key was pressed (e.g. from the command palette). */
+export function runAction(id: ActionId) {
+  if (app.snap) handlers[id]();
+}
 
 export function actionFor(combo: string): ActionId | undefined {
   const kb = settings.value.keybindings;
@@ -61,7 +70,6 @@ export function handleKey(e: KeyboardEvent) {
   if (e.key === 'Escape') {
     if (typing) t.blur();
     if (app.menu) app.menu = null;
-    else if (app.showHelp) app.showHelp = false;
     else if (find.open && !typing) closeFind();
     else if (app.composer) app.composer = null;
     else if (app.editing) closeEditor();

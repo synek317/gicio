@@ -1,18 +1,20 @@
 import { changedKeys, keyOf } from './keys';
+import { notifications, type NoticeKind } from './notifications.svelte';
 import { hunksProgress, type Progress } from './progress';
 import { sliceHunk } from './slice';
+import { todoItems, type TodoKind } from './todo';
 import type { Finding, AnchorInput, Chunk, FileDiff, Hunk, JobInfo, LspStatus, MarkStatus, Note, Snapshot, SourceLocation, Thread } from './types';
 
 export type View =
   | { kind: 'chunk'; id: string }
-  | { kind: 'later' }
+  /** Everything still waiting for a decision, with the lines put off for later. */
+  | { kind: 'todo' }
   | { kind: 'file'; path: string }
   /** `col` / `len`: a range of `line` to select (UTF-16), e.g. a search match; else the whole line. */
   | { kind: 'source'; title: string; absPath: string; repoPath: string | null; line: number | null; col?: number; len?: number }
   | { kind: 'refs'; title: string; locs: SourceLocation[] }
   | { kind: 'change'; id: string };
 export interface HistoryEntry { view: View; scroll: number }
-export interface Toast { id: number; text: string; kind: 'info' | 'error' }
 export interface HoverInfo { x: number; y: number; text: string }
 export interface ContextMenu { x: number; y: number; path: string; side: 'old' | 'new'; line: number; character: number }
 
@@ -43,13 +45,18 @@ class AppState {
    *  pixels below the top of the diff scroller, so the code stays where it was on screen. */
   editing = $state<{ hunk: string; line: number | null; offset: number | null } | null>(null);
   sidebarTab = $state<'steps' | 'files' | 'search'>('steps');
-  rightTab = $state<'conversations' | 'findings' | 'task'>('conversations');
-  showHelp = $state(false);
+  rightTab = $state<'conversations' | 'task'>('conversations');
+  /** The To do list shows only one kind of item; null: all of them. */
+  todoFilter = $state<TodoKind | null>(null);
+  /** The To do item last shown with Space, highlighted in the list. */
+  todoFocus = $state<string | null>(null);
+  /** Items Space already showed in this pass through the To do list. */
+  todoSeen = new Set<string>();
+  reviewSettingsOpen = $state(false);
   lsp = $state<LspStatus>({ state: 'off', server: null, extensions: [], install: null });
   /** The language server prompt: shown by itself when the server is missing (`auto`), opened from the
    *  status bar (`open`), or put away for this session (`closed`). */
   lspPrompt = $state<'auto' | 'open' | 'closed'>('auto');
-  toasts = $state<Toast[]>([]);
   hover = $state<HoverInfo | null>(null);
   menu = $state<ContextMenu | null>(null);
   editorDirty = $state(false);
@@ -87,7 +94,7 @@ class AppState {
       return c ? this.chunkHunks(c) : [];
     }
     if (v.kind === 'file') return this.files.get(v.path)?.hunks ?? [];
-    if (v.kind === 'later') return this.snap.files.flatMap((f) => f.hunks).filter((h) => changedKeys(h).some((k) => this.marks.get(k) === 'deferred'));
+    if (v.kind === 'todo') return this.snap.files.flatMap((f) => f.hunks).filter((h) => changedKeys(h).some((k) => this.marks.get(k) === 'deferred'));
     return [];
   });
   viewHunkMap = $derived(new Map(this.viewHunks.map((h) => [h.id, h])));
@@ -141,16 +148,16 @@ class AppState {
   /** The topmost file of the view that is on screen; the file tree follows it. */
   currentFile = $derived(this.viewHunks.map((h) => h.path).find((p) => this.onScreen[p]) ?? null);
 
-  /** AI changes waiting for the reviewer to keep or undo them. */
-  pendingChanges = $derived((this.snap?.changes ?? []).filter((c) => c.status === 'pending'));
-  /** Conversations left for the "resolve later" step. */
-  laterThreads = $derived((this.snap?.threads ?? []).filter((t) => t.status === 'deferred'));
-  /** Anything put off: lines or conversations. */
-  hasLater = $derived(this.overall.deferred > 0 || this.laterThreads.length > 0);
-  /** Every changed line accepted, nothing left for later and the AI idle: the review is done. */
+  /** Everything waiting for a decision: AI changes, conversations left for later, findings, unmet requirements. */
+  todo = $derived(this.snap ? todoItems(this.snap) : []);
+  /** Anything in To do, including lines put off for later. */
+  hasTodo = $derived(this.overall.deferred > 0 || this.todo.length > 0);
+  /** The review runs with an AI; without one, conversations are the reviewer's own notes. */
+  aiOn = $derived(this.snap?.backend.engine.kind !== 'none');
+  /** Every changed line accepted, To do empty and the AI idle: the review is done. */
   finished = $derived(
-    !!this.snap && this.overall.total > 0 && this.overall.pending === 0 && !this.hasLater && !this.snap.planning
-      && this.pendingChanges.length === 0 && !this.snap.threads.some((t) => t.busy),
+    !!this.snap && this.overall.total > 0 && this.overall.pending === 0 && !this.hasTodo && !this.snap.planning
+      && !this.snap.threads.some((t) => t.busy),
   );
   /** The "review finished" dialog. */
   showFinish = $state(false);
@@ -184,8 +191,14 @@ class AppState {
   applySnapshot(s: Snapshot) {
     const cur = this.snap;
     if (cur && cur.baseCommit === s.baseCommit && cur.repo === s.repo && s.version < cur.version) return;
+    const was = this.view?.kind === 'chunk' ? this.chunk(this.view.id) : undefined;
     this.snap = s;
-    if (this.view?.kind === 'chunk' && !this.chunk(this.view.id)) this.view = s.chunks[0] ? { kind: 'chunk', id: s.chunks[0].id } : null;
+    if (this.view?.kind === 'chunk' && !this.chunk(this.view.id)) {
+      // The step was re-planned (e.g. while the plan streams in): follow its code to its new step.
+      const ids = new Set(was?.hunks.map((h) => h.id));
+      const next = s.chunks.find((c) => c.hunks.some((h) => ids.has(h.id))) ?? s.chunks[0];
+      this.view = next ? { kind: 'chunk', id: next.id } : null;
+    }
     if (!this.view && s.chunks[0]) this.view = { kind: 'chunk', id: s.chunks[0].id };
     if (this.focusedHunk && !this.viewHunkMap.has(this.focusedHunk)) this.focusedHunk = null;
     // The code under an in-place editor changed (an edit elsewhere, the AI): its region is gone.
@@ -205,10 +218,9 @@ class AppState {
     return this.jobs.findLast((j) => j.thread === thread && (j.status === 'running' || j.status === 'queued'));
   }
 
-  toast(text: string, kind: Toast['kind'] = 'info', ms?: number) {
-    const id = Date.now() + Math.random();
-    this.toasts = [...this.toasts, { id, text, kind }];
-    setTimeout(() => (this.toasts = this.toasts.filter((t) => t.id !== id)), ms ?? (kind === 'error' ? 9000 : 3500));
+  /** `ms`: how long it pops up in the corner; it stays in the notification list until dismissed. */
+  toast(text: string, kind: NoticeKind = 'info', ms?: number) {
+    notifications.push(text, kind, ms);
   }
 }
 

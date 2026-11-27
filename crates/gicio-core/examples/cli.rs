@@ -38,7 +38,7 @@ async fn main() -> anyhow::Result<()> {
                 existing_steps: 0,
                 intent: s.state.intent.clone(),
             };
-            let planned = ai::plan(req, Box::new(|l| eprintln!("  | {l}")), None).await?;
+            let planned = ai::plan(req, Box::new(|l| eprintln!("  | {l}")), Box::new(|step| eprintln!("  step: {}", step.title)), None).await?;
             s.apply_plan(vec![], planned, true);
         }
         Some("ask") => {
@@ -76,7 +76,7 @@ async fn main() -> anyhow::Result<()> {
                 existing_steps: 0,
                 intent: s.state.intent.clone(),
             };
-            let planned = ai::plan(req, sink(&logs), None).await?;
+            let planned = ai::plan(req, sink(&logs), Box::new(|_| {}), None).await?;
             s.apply_plan(vec![], planned, true);
             let plan_log = std::mem::take(&mut *logs.lock().unwrap());
             eprintln!("planned {} chunks", s.state.chunks.len());

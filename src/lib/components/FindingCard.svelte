@@ -25,7 +25,7 @@
   <div class="row">
     <span class="sev">{f.severity === 'error' ? '⛔' : f.severity === 'warning' ? '⚠️' : 'ℹ️'}</span>
     <strong class="ftitle">{f.title}</strong>
-    <span class="badge">{beyondTask ? 'beyond the task' : f.source}</span>
+    <span class="badge">{beyondTask ? 'beyond the description' : f.source}</span>
     {#if f.status !== 'open'}<span class="badge st-{f.status}">{f.status}</span>{/if}
     {#if f.outdated}<span class="badge outdated" title="The code this finding was about has changed or been removed">outdated</span>{/if}
   </div>
@@ -41,7 +41,7 @@
   {/if}
   {#if f.status === 'open'}
     <div class="row">
-      <button class="small primary" onclick={() => run(api.fixFindings([f.id]))} title={beyondTask ? 'Queue an AI job to undo this change; what it does lands as a step at the end of the queue' : 'Queue an AI fix; the change lands as a step at the end of the queue'}>{beyondTask ? 'Undo it' : 'Fix'}</button>
+      {#if app.aiOn}<button class="small primary" onclick={() => run(api.fixFindings([f.id]))} title={beyondTask ? 'Queue an AI job to undo this change; what it does lands as a step at the end of the queue' : 'Queue an AI fix; the change lands as a step at the end of the queue'}>{beyondTask ? 'Undo it' : 'Fix'}</button>{/if}
       <button class="small" onclick={discuss}>Discuss</button>
       <button class="small ghost" onclick={() => run(api.setFindingsStatus([f.id], 'dismissed'))}>Dismiss</button>
     </div>

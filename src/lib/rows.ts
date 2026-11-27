@@ -76,3 +76,9 @@ export function splitRows(h: Hunk): SplitRow[] {
   flush();
   return rows;
 }
+
+/** True when one side of the file is empty (added, deleted, emptied or filled from empty): side by side it would be half blank. */
+export function isOneSided(hunks: Hunk[]): boolean {
+  const only = (kind: LineKind) => hunks.every((h) => h.lines.every((l) => l.kind === kind));
+  return only('added') || only('removed');
+}

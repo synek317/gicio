@@ -42,24 +42,48 @@ function indentOf(s: string) {
   return s.length - s.trimStart().length;
 }
 
-/** Heuristic for files without a language server: nearest declaration above, its end below. */
+/** Attributes, decorators and doc comments that belong to the item declared on the next line. */
+const PREAMBLE = /^(#\[|#!\[|\/\/\/|\/\/!|@|\[)/;
+
+/** Heuristic for files without a language server: the nearest declaration above whose body reaches
+ *  past `end`, so an item that ends before the hunk (a `use`, a `mod x;`, the function before) is
+ *  skipped instead of being stretched to some closing brace further down. */
 function guessRange(lines: string[], start: number, end: number, path: string): [number, number] | null {
   const python = path.endsWith('.py');
   const isDecl = path.endsWith('.cs') ? isCSharpDecl : (l: string) => DECL.test(l);
-  let from = 0;
-  for (let i = start; i >= Math.max(1, start - 500); i--) {
-    if (isDecl(lines[i - 1] ?? '')) {
-      from = i;
-      break;
-    }
-  }
-  if (!from) return null;
-  const ind = indentOf(lines[from - 1]);
-  for (let i = Math.max(end, from) + 1; i <= Math.min(lines.length, end + 800); i++) {
-    const l = lines[i - 1];
-    if (python ? l.trim() && indentOf(l) <= ind : indentOf(l) === ind && l.trimStart().startsWith('}')) return [from, python ? i - 1 : i];
+  for (let i = Math.min(start, lines.length); i >= Math.max(1, start - 2000); i--) {
+    if (!isDecl(lines[i - 1] ?? '')) continue;
+    const close = itemEnd(lines, i, python);
+    if (close != null && close >= end) return [withPreamble(lines, i), close];
   }
   return null;
+}
+
+/** Last line of the item declared on line `from` (1-based), or null when its end is not found. */
+function itemEnd(lines: string[], from: number, python: boolean): number | null {
+  const head = lines[from - 1].trim();
+  if (!python && (head.endsWith(';') || (head.includes('{') && head.endsWith('}')))) return from;
+  const ind = indentOf(lines[from - 1]);
+  for (let i = from + 1; i <= lines.length; i++) {
+    const l = lines[i - 1];
+    const t = l.trim();
+    if (python ? t && indentOf(l) <= ind && !/^[)\]]/.test(t) : indentOf(l) === ind && t.startsWith('}')) return python ? lastFilled(lines, from, i - 1) : i;
+  }
+  return python ? lastFilled(lines, from, lines.length) : null;
+}
+
+/** The last non-blank line in `from..to`. */
+function lastFilled(lines: string[], from: number, to: number): number {
+  let i = to;
+  while (i > from && !lines[i - 1]?.trim()) i--;
+  return i;
+}
+
+/** Moves the start of an item up over its attributes and doc comments. */
+function withPreamble(lines: string[], from: number): number {
+  let i = from;
+  while (i > 1 && PREAMBLE.test(lines[i - 2].trim())) i--;
+  return i;
 }
 
 /** Line range of the function (or other item) around new lines `start..end`. */

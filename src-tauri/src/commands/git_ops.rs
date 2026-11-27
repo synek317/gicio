@@ -1,16 +1,9 @@
 use crate::jobs::{run_ai_job, JobKind};
-use crate::publish::{err, publish};
+use crate::publish::err;
 use crate::state::AppState;
 use gicio_core::ai::{self, AccessMode};
-use gicio_core::domain::CommitMessage;
 use gicio_core::git;
-use gicio_core::review::Snapshot;
 use tauri::{AppHandle, State};
-
-#[tauri::command]
-pub fn staged_stat(state: State<'_, AppState>) -> Result<String, String> {
-    git::staged_stat(&state.session()?.state.repo).map_err(err)
-}
 
 #[tauri::command]
 pub async fn suggest_commit_message(app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
@@ -24,13 +17,4 @@ pub async fn suggest_commit_message(app: AppHandle, state: State<'_, AppState>) 
     };
     let msg = run_ai_job(&app, JobKind::Commit, "Commit message", &backend, &repo, &prompt, AccessMode::ReadOnly).await?;
     Ok(msg.trim().trim_matches('`').trim().to_string())
-}
-
-/// Commits what is staged (in index mode: exactly the accepted lines).
-#[tauri::command]
-pub fn commit(app: AppHandle, state: State<'_, AppState>, message: CommitMessage) -> Result<(String, Snapshot), String> {
-    let mut s = state.session()?;
-    let sha = git::commit(&s.state.repo, &message).map_err(err)?;
-    s.touch();
-    Ok((sha, publish(&app, &s)))
 }

@@ -1,9 +1,9 @@
 <script lang="ts">
   import type { PanelSide } from '../panel-prefs';
-  import { panelPref, togglePanel } from '../panels.svelte';
+  import { panelVisible, togglePanel } from '../panels.svelte';
 
   let { side }: { side: PanelSide } = $props();
-  const visible = $derived(panelPref(side).visible);
+  const visible = $derived(panelVisible(side));
   const title = $derived(`${visible ? 'Hide' : 'Show'} the ${side} panel (${side === 'left' ? 'b' : '⇧B'})`);
 </script>
 

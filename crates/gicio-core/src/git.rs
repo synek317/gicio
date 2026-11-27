@@ -156,11 +156,6 @@ pub fn staged_diff(root: &RepoRoot) -> Result<String> {
     Ok(String::from_utf8_lossy(&git(root.path(), &["diff", "--cached"])?).into_owned())
 }
 
-/// Short `git diff --cached --stat` of what is staged right now.
-pub fn staged_stat(root: &RepoRoot) -> Result<String> {
-    git_str(root.path(), &["diff", "--cached", "--stat"])
-}
-
 /// Commits what is staged; returns the short SHA of the new commit.
 pub fn commit(root: &RepoRoot, message: &CommitMessage) -> Result<String> {
     git_with_input(root.path(), &["commit", "-q", "-F", "-"], message.as_str().as_bytes())?;

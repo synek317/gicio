@@ -1,15 +1,23 @@
 <script lang="ts">
   import { api } from '../api';
+  import type { BackendForm } from '../backend-form';
   import type { StartOptions } from '../start-options';
+  import BackendPicker from './BackendPicker.svelte';
   import StepsPicker from './StepsPicker.svelte';
 
-  /** What to review, what happens to accepted lines and how the review is split, as rows of a form. */
-  let { options = $bindable(), repo = null, idPrefix = 'opt' }: { options: StartOptions; repo?: string | null; idPrefix?: string } = $props();
+  /** What to review, what happens to accepted lines, the AI and how the review is split, as rows of a
+   *  form. Without AI only the split file by file is left. */
+  let { options = $bindable(), form = $bindable(), repo = null, idPrefix = 'opt' }: { options: StartOptions; form: BackendForm; repo?: string | null; idPrefix?: string } = $props();
   let refs = $state<string[]>([]);
   /** One-click bases; branches the repository does not have are left out once its refs are known. */
   const QUICK = ['main', 'master', 'origin/main', 'HEAD~1'];
   const quick = $derived(QUICK.filter((r) => r === 'HEAD~1' || !refs.length || refs.includes(r)));
   const uncommitted = $derived(options.scope === 'uncommitted');
+  const noAi = $derived(form.kind === 'none');
+
+  $effect(() => {
+    if (noAi && options.order === 'ai') options.order = 'files';
+  });
 
   $effect(() => {
     const r = repo;
@@ -39,6 +47,11 @@
 </div>
 
 <div class="form-row">
+  <span class="form-key">Diff</span>
+  <div class="form-val"><label class="toggle"><input type="checkbox" bind:checked={options.ignoreWhitespace} /> Ignore whitespace-only changes</label></div>
+</div>
+
+<div class="form-row">
   <span class="form-key">Accepted changes</span>
   <div class="form-val">
     <div class="seg">
@@ -54,6 +67,11 @@
 </div>
 
 <div class="form-row">
+  <span class="form-key">AI</span>
+  <div class="form-val"><BackendPicker bind:form /></div>
+</div>
+
+<div class="form-row">
   <span class="form-key">Steps</span>
-  <div class="form-val"><StepsPicker bind:order={options.order} bind:steps={options.steps} /></div>
+  <div class="form-val"><StepsPicker bind:order={options.order} bind:steps={options.steps} bind:split={options.split} bind:form /></div>
 </div>

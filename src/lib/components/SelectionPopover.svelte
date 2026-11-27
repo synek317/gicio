@@ -5,7 +5,7 @@
   import { app } from '../state.svelte';
   import Composer from './Composer.svelte';
 
-  /** Next to the selected lines, where the pointer is: put them off, reset them, or ask about them. */
+  /** Next to the selected lines, where the pointer is: accept them, put them off, reset them, or ask about them. */
   let place = $state<string | null>(null);
 
   function position() {
@@ -42,10 +42,11 @@
     <div class="row">
       <strong>{app.selection.length}</strong> line(s)
       <span class="spacer"></span>
+      <button class="small primary-soft" onclick={() => markTarget('accepted')} title="Accept these lines (a)">✓ Accept</button>
       <button class="small" onclick={() => markTarget('deferred')} title="Put these lines off for later (d)">Later</button>
       <button class="small" onclick={() => markTarget(null)} title="Back to pending (u)">Reset</button>
       <button class="ghost small" onclick={() => (app.selection = [])} title="Clear the selection (Esc)">✕</button>
     </div>
-    <Composer send={askAboutSelection} oneLine focus={app.selectionFocus} placeholder="Ask about these lines… (c)" />
+    <Composer send={askAboutSelection} oneLine focus={app.selectionFocus} placeholder={app.aiOn ? 'Ask about these lines… (c)' : 'Note about these lines… (c)'} />
   </div>
 {/if}

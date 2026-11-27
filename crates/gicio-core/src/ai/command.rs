@@ -1,7 +1,7 @@
 use super::programs::{login_path, resolve_program};
 use super::{AccessMode, AiBackend, Engine};
 use crate::domain::RepoRoot;
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, bail, Result};
 use crate::process::async_command;
 use std::path::PathBuf;
 use tokio::process::Command;
@@ -57,14 +57,18 @@ fn shell(command: &str) -> Command {
     c
 }
 
-/// Builds the CLI invocation for one non-interactive AI turn.
-pub fn prepare(backend: &AiBackend, repo: &RepoRoot, prompt: &str, mode: AccessMode) -> Result<Prepared> {
+/// Builds the CLI invocation for one non-interactive AI turn. With `partial`, a CLI that can is asked
+/// to report its answer while writing it.
+pub fn prepare(backend: &AiBackend, repo: &RepoRoot, prompt: &str, mode: AccessMode, partial: bool) -> Result<Prepared> {
     let model = backend.model.as_ref().map(|m| m.as_str());
     let edit = mode == AccessMode::Edit;
     let mut prepared = match &backend.engine {
         Engine::Claude => {
             let mut c = program("claude")?;
             c.args(["-p", "--output-format", "stream-json", "--verbose"]);
+            if partial {
+                c.arg("--include-partial-messages");
+            }
             if let Some(m) = model {
                 c.args(["--model", m]);
             }
@@ -119,6 +123,7 @@ pub fn prepare(backend: &AiBackend, repo: &RepoRoot, prompt: &str, mode: AccessM
             }
             Prepared { cmd: c, stdin: Some(prompt.to_string()), output: Output::Stdout }
         }
+        Engine::NoAi => bail!("This review runs without AI. Choose an AI in the review settings to use it."),
     };
     prepared.cmd.current_dir(repo.path());
     Ok(prepared)

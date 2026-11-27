@@ -13,6 +13,9 @@ const TIMEOUT: Duration = Duration::from_secs(45 * 60);
 /// Receives live activity lines from a running AI call.
 pub type LogSink = Box<dyn Fn(String) + Send + Sync>;
 
+/// Receives the answer of a running AI call piece by piece, as it is written.
+pub type TextSink = Box<dyn Fn(&str) + Send + Sync>;
+
 /// Runs one non-interactive AI turn in the repository and returns its final message.
 pub async fn run(backend: &AiBackend, repo: &RepoRoot, prompt: &str, mode: AccessMode) -> Result<String> {
     run_streaming(backend, repo, prompt, mode, Box::new(|_| {}), None).await
@@ -20,7 +23,13 @@ pub async fn run(backend: &AiBackend, repo: &RepoRoot, prompt: &str, mode: Acces
 
 /// Like [`run`], reporting activity to `log` and stopping early when `cancel` fires.
 pub async fn run_streaming(backend: &AiBackend, repo: &RepoRoot, prompt: &str, mode: AccessMode, log: LogSink, cancel: Option<oneshot::Receiver<()>>) -> Result<String> {
-    let prepared = prepare(backend, repo, prompt, mode)?;
+    run_with_text(backend, repo, prompt, mode, log, None, cancel).await
+}
+
+/// Like [`run_streaming`], also handing the answer to `text` while it is written: from Claude, and from
+/// CLIs that print their answer to stdout. Others (Codex) give it only at the end, as the return value.
+pub async fn run_with_text(backend: &AiBackend, repo: &RepoRoot, prompt: &str, mode: AccessMode, log: LogSink, text: Option<TextSink>, cancel: Option<oneshot::Receiver<()>>) -> Result<String> {
+    let prepared = prepare(backend, repo, prompt, mode, text.is_some())?;
     let mut cmd = prepared.cmd;
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     let mut child = cmd.spawn().with_context(|| format!("failed to start {}", backend.label()))?;
@@ -63,12 +72,17 @@ pub async fn run_streaming(backend: &AiBackend, repo: &RepoRoot, prompt: &str, m
                 } else if claude {
                     match parse_claude(&line) {
                         ClaudeEvent::Log(l) => log(l),
+                        ClaudeEvent::Text(t) => if let Some(f) = &text { f(&t) },
                         ClaudeEvent::Result(r) => result = Some(r),
                         ClaudeEvent::Nothing => {}
                     }
                 } else {
                     stdout.push_str(&line);
                     stdout.push('\n');
+                    if let Some(f) = &text {
+                        f(&line);
+                        f("\n");
+                    }
                     if !line.trim().is_empty() { log(line); }
                 }
             }

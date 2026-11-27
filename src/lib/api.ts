@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import type { SearchQuery, SearchResults, LaunchArgs, DiffOptions, FileDiff, FindingStatus, FinishAction, RequirementStatus, ReviewScope, StageMode, Symbol, Tool, AiBackend, AnchorInput, FileTexts, JobInfo, LineKey, LspStatus, MarkStatus, SendMode, Snapshot, SourceLocation, StepCount, ThreadStatus } from './types';
+import type { FileSplit, SearchQuery, SearchResults, LaunchArgs, DiffOptions, FileDiff, FindingStatus, FinishAction, RequirementStatus, ReviewScope, StageMode, Symbol, Tool, AiBackend, AnchorInput, FileTexts, JobInfo, LineKey, LspStatus, MarkStatus, SendMode, Snapshot, SourceLocation, StepCount, ThreadStatus } from './types';
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -44,9 +44,7 @@ export const api = {
   checkIntent: () => call<Snapshot>('check_intent'),
   setRequirementStatus: (ids: string[], status: RequirementStatus) => call<Snapshot>('set_requirement_status', { ids, status }),
   implementRequirements: (ids: string[]) => call<Snapshot>('implement_requirements', { ids }),
-  stagedStat: () => call<string>('staged_stat'),
   suggestCommitMessage: () => call<string>('suggest_commit_message'),
-  commit: (message: string) => call<[string, Snapshot]>('commit', { message }),
   stageAccepted: () => call<void>('stage_accepted'),
   lastCommitMessage: () => call<string>('last_commit_message'),
   finishReview: (action: FinishAction, message: string | null) => call<[string, Snapshot]>('finish_review', { action, message }),
@@ -54,7 +52,7 @@ export const api = {
   runTool: (tool: Tool) => call<string>('run_tool', { tool }),
   setDiffOptions: (options: DiffOptions) => call<Snapshot>('set_diff_options', { options }),
   setStageMode: (mode: StageMode) => call<Snapshot>('set_stage_mode', { mode }),
-  planByFiles: () => call<Snapshot>('plan_by_files'),
+  planByFiles: (split: FileSplit) => call<Snapshot>('plan_by_files', { split }),
   setLastChunk: (chunk: string | null) => call<void>('set_last_chunk', { chunk }),
   writeTextFile: (path: string, text: string) => call<void>('write_text_file', { path, text }),
   lspPrepareRename: (path: string, line: number, character: number) => call<string | null>('lsp_prepare_rename', { path, line, character }),

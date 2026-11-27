@@ -4,6 +4,8 @@ use serde_json::Value;
 
 pub enum ClaudeEvent {
     Log(String),
+    /// A piece of the answer as it is written (with `--include-partial-messages`).
+    Text(String),
     Result(Result<String, String>),
     Nothing,
 }
@@ -46,9 +48,28 @@ pub fn parse_claude(line: &str) -> ClaudeEvent {
             let text = v.get("result").and_then(Value::as_str).unwrap_or_default().to_string();
             if v.get("is_error").and_then(Value::as_bool) == Some(true) { ClaudeEvent::Result(Err(text)) } else { ClaudeEvent::Result(Ok(text)) }
         }
+        Some("stream_event") => match v.pointer("/event/delta") {
+            Some(d) if d.get("type").and_then(Value::as_str) == Some("text_delta") => {
+                d.get("text").and_then(Value::as_str).map_or(ClaudeEvent::Nothing, |t| ClaudeEvent::Text(t.to_string()))
+            }
+            _ => ClaudeEvent::Nothing,
+        },
         Some("system") if v.get("subtype").and_then(Value::as_str) == Some("init") => {
             ClaudeEvent::Log(format!("▶ started ({})", v.get("model").and_then(Value::as_str).unwrap_or("claude")))
         }
         _ => ClaudeEvent::Nothing,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn partial_text_is_handed_on_and_other_deltas_are_not() {
+        let text = r#"{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"{\"title\""}}}"#;
+        assert!(matches!(parse_claude(text), ClaudeEvent::Text(t) if t == "{\"title\""));
+        let thinking = r#"{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"hm"}}}"#;
+        assert!(matches!(parse_claude(thinking), ClaudeEvent::Nothing));
     }
 }

@@ -4,4 +4,6 @@ export interface PickerOption {
   label: string;
   /** A short remark after the label, e.g. "not installed". */
   badge?: string;
+  /** Shown on hover. */
+  hint?: string;
 }

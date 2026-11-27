@@ -10,6 +10,9 @@
   import { reviewWithAi } from '../review-actions';
 
   const m = $derived(app.menu!);
+  /** Measured once shown, so a menu opened near the bottom or the right edge stays in the window. */
+  let menuW = $state(230);
+  let menuH = $state(0);
   const lsp = $derived(m.side === 'new' && lspUsable(m.path));
   const inDiff = $derived(app.orderedKeys.includes(keyOf(m.path, m.side, m.line)));
   /** Whole items around the clicked line that still have unaccepted changes. */
@@ -47,7 +50,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="menu-bg" onclick={() => (app.menu = null)} oncontextmenu={(e) => { e.preventDefault(); app.menu = null; }}>
-  <div class="menu" style="left:{Math.min(m.x, window.innerWidth - 230)}px; top:{Math.min(m.y, window.innerHeight - 180)}px" onclick={(e) => e.stopPropagation()}>
+  <div class="menu" bind:offsetWidth={menuW} bind:offsetHeight={menuH} style="left:{Math.max(4, Math.min(m.x, window.innerWidth - menuW - 4))}px; top:{Math.max(4, Math.min(m.y, window.innerHeight - menuH - 4))}px" onclick={(e) => e.stopPropagation()}>
     <button disabled={!lsp} onclick={() => act(() => gotoDefinition(m.path, m.line, m.character))}>Go to definition <kbd>⌘-click</kbd></button>
     <button disabled={!lsp} onclick={() => act(() => findReferences(m.path, m.line, m.character))}>Find references</button>
     <button disabled={!lsp} onclick={() => act(() => (app.rename = { path: m.path, line: m.line, character: m.character }))}>Rename symbol… <kbd>F2</kbd></button>
@@ -59,9 +62,9 @@
     {/if}
     <hr />
     <button disabled={m.side !== 'new'} onclick={() => act(() => editLine(m.path, m.line))}>Edit here <kbd>e</kbd></button>
-    {#if app.view?.kind === 'chunk' || app.view?.kind === 'file' || app.view?.kind === 'later'}
-      <button onclick={() => act(ask)}>New conversation… <kbd>c</kbd></button>
-      <button onclick={() => act(reviewHere)}>AI review {selected ? 'the selection' : 'this line'}</button>
+    {#if app.view?.kind === 'chunk' || app.view?.kind === 'file' || app.view?.kind === 'todo'}
+      <button onclick={() => act(ask)}>{app.aiOn ? 'New conversation…' : 'New note…'} <kbd>c</kbd></button>
+      {#if app.aiOn}<button onclick={() => act(reviewHere)}>AI review {selected ? 'the selection' : 'this line'}</button>{/if}
     {/if}
     {#if !lsp && m.side === 'new' && lspHandles(m.path)}
       {#if app.lsp.state === 'missing' || app.lsp.state === 'failed'}

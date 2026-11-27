@@ -1,0 +1,12 @@
+{
+  "name": "gicio-demo-video",
+  "private": true,
+  "type": "module",
+  "description": "Records the gicio demo video in the browser mock, without a real AI",
+  "scripts": {
+    "record": "node record.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.65.1"
+  }
+}

@@ -4,7 +4,8 @@
   import { discussRequirement, implementRequirements, needsWork, showCode } from '../intent-actions';
   import type { Requirement, Verdict } from '../types';
 
-  let { requirement: r }: { requirement: Requirement } = $props();
+  /** `readonly`: only the verdict, for the Task tab; what needs work is dealt with in To do. */
+  let { requirement: r, readonly = false }: { requirement: Requirement; readonly?: boolean } = $props();
 
   const verdicts: Record<Verdict, { icon: string; label: string }> = {
     done: { icon: '✅', label: 'Done' },
@@ -33,7 +34,9 @@
       {#each r.evidence as e}<button class="link small" onclick={() => showCode(e)}>{e.path}:{e.line}</button>{/each}
     </div>
   {/if}
-  {#if r.status !== 'implementing'}
+  {#if readonly}
+    {#if r.status === 'dismissed'}<div class="row"><button class="small ghost" onclick={() => setStatus('open')}>Reopen</button></div>{/if}
+  {:else if r.status !== 'implementing'}
     <div class="row">
       {#if needsWork(r)}
         <button class="small primary" onclick={() => implementRequirements([r])} title="Queue an AI job to finish this; the change lands as a step at the end of the queue">Implement</button>

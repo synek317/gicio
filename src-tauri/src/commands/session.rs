@@ -4,7 +4,7 @@ use crate::state::AppState;
 use gicio_core::ai::AiBackend;
 use gicio_core::diff::{self, FileTexts};
 use gicio_core::domain::{ChangeIntent, ChunkId, FilePath, GitRef};
-use gicio_core::review::{Session, Snapshot};
+use gicio_core::review::{FileSplit, Session, Snapshot};
 use gicio_core::stage::StageMode;
 use std::path::PathBuf;
 use tauri::{AppHandle, State};
@@ -105,11 +105,11 @@ pub fn set_stage_mode(app: AppHandle, state: State<'_, AppState>, mode: StageMod
     Ok(publish(&app, &s))
 }
 
-/// Review file by file instead of in AI-planned steps.
+/// Review file by file (or by directory or library) instead of in AI-planned steps.
 #[tauri::command]
-pub fn plan_by_files(app: AppHandle, state: State<'_, AppState>) -> Result<Snapshot, String> {
+pub fn plan_by_files(app: AppHandle, state: State<'_, AppState>, split: FileSplit) -> Result<Snapshot, String> {
     let mut s = state.session()?;
-    s.plan_by_files();
+    s.plan_by_files(split);
     Ok(publish(&app, &s))
 }
 

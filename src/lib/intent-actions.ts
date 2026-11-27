@@ -4,8 +4,7 @@ import { showPanel } from './panels.svelte';
 import { app } from './state.svelte';
 import type { CodeRef, Requirement } from './types';
 
-/** Partly done or missing, and nobody has decided or done anything about it yet. */
-export const needsWork = (r: Requirement) => r.status === 'open' && (r.verdict === 'missing' || r.verdict === 'partial');
+export { needsWork } from './requirement-status';
 
 /** What the AI pointed at: the diff when it is part of the change, else the file. */
 export function showCode(ref: CodeRef) {

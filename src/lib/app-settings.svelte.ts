@@ -19,6 +19,8 @@ export interface Prefs {
   renameAccepted: 'ask' | 'keep' | 'review';
   /** Offer to install the project's language server when it is missing. */
   offerLspInstall: boolean;
+  /** Run cargo clippy / dotnet build in the background when a review opens. */
+  autoChecks: boolean;
   /** Width and visibility of the side panels. */
   panels: PanelPrefs;
 }
@@ -53,7 +55,7 @@ export function defaultSettings(): AppSettings {
     skipPatterns: [...DEFAULT_SKIP],
     start: defaultStartOptions(),
     skipStartScreen: false,
-    prefs: { layout: 'split', autoAdvance: true, notesExpanded: false, confirmStartOver: true, hoverDelayMs: 450, blankLines: 'ask', renameAccepted: 'ask', offerLspInstall: true, panels: defaultPanelPrefs() },
+    prefs: { layout: 'split', autoAdvance: true, notesExpanded: false, confirmStartOver: true, hoverDelayMs: 450, blankLines: 'ask', renameAccepted: 'ask', offerLspInstall: true, autoChecks: true, panels: defaultPanelPrefs() },
     keybindings: defaultKeybindings(),
   };
 }

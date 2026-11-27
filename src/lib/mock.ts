@@ -38,6 +38,7 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
   s.diffOptions ??= { ignoreWhitespace: false };
   s.stageMode ??= 'memory';
   s.stepCount ??= { kind: 'balanced' };
+  s.fileSplit ??= 'file';
   s.changes ??= [];
   s.intent ??= null;
   s.requirements ??= [];
@@ -55,6 +56,7 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
         undo = [];
       }
       if (args.intent) s.intent = { text: args.intent, source: 'reviewer' };
+      s.backend = args.backend;
       // `?empty` simulates a repository without changes.
       return new URLSearchParams(location.search).has('empty') ? { ...bump(), files: [], chunks: [] } : bump();
     case 'set_intent':
@@ -175,12 +177,8 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
     case 'fix_findings':
       s.findings = (s.findings ?? []).map((f) => (args.ids.includes(f.id) ? { ...f, status: 'fixing' } : f));
       return bump();
-    case 'staged_stat':
-      return ' src/a.rs | 3 ++-\n 1 file changed';
     case 'suggest_commit_message':
       return 'Add mock commit message\n\nBody.';
-    case 'commit':
-      return ['abc1234', bump()];
     case 'stage_accepted':
     case 'quit_app':
       return null;
@@ -195,6 +193,7 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
       return null;
     case 'plan_by_files':
       s.plannedByAi = false;
+      s.fileSplit = args.split;
       return bump();
     case 'set_diff_options':
       s.diffOptions = args.options;

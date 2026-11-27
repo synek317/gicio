@@ -1,15 +1,17 @@
-import { go, plan } from './actions';
+import { go, plan, run } from './actions';
 import { api } from './api';
 import { settings } from './app-settings.svelte';
 import { toBackend, type BackendForm } from './backend-form';
 import { baseOf, nothingToReview, stageOf, type StartOptions } from './start-options';
 import { app } from './state.svelte';
+import type { Snapshot } from './types';
 
 /** Opens (or resumes) the review of `repo` with the given choices. Without `intent` (what the change
  *  should do) a resumed review keeps the one it has and a new one uses the commit messages. With
  *  `fresh` the saved review is moved aside instead of being resumed. */
 export async function openReview(repo: string, o: StartOptions, backend: BackendForm, intent = '', fresh = false) {
-  const snap = await api.openSession(repo, baseOf(o), toBackend(backend), stageOf(o), intent.trim() || null, fresh);
+  const withAi = backend.kind !== 'none';
+  const snap = await api.openSession(repo, baseOf(o), toBackend(backend), stageOf(o), (withAi && intent.trim()) || null, fresh);
   if (snap.notice) app.toast(snap.notice, 'info', 15000);
   // From the start screen an empty review would be a dead end without any explanation.
   if (!app.snap && !snap.files.length) throw new Error(nothingToReview(o));
@@ -17,8 +19,18 @@ export async function openReview(repo: string, o: StartOptions, backend: Backend
   app.applySnapshot(snap);
   app.history = [];
   app.future = [];
+  const ignoreWhitespace = !!o.ignoreWhitespace;
+  if (ignoreWhitespace !== snap.diffOptions.ignoreWhitespace) await run(api.setDiffOptions({ ignoreWhitespace }));
+  if (needsSplitByFiles(snap, o, withAi)) await run(api.planByFiles(o.split));
   // Back where the reviewer left off; a note says how the change moved since then.
-  const last = snap.chunks.find((c) => c.id === snap.lastChunk) ?? snap.chunks[0];
+  const chunks = app.snap?.chunks ?? snap.chunks;
+  const last = chunks.find((c) => c.id === snap.lastChunk) ?? chunks[0];
   if (last) go({ kind: 'chunk', id: last.id }, false);
-  if (o.order === 'ai' && !snap.plannedByAi && snap.files.length) plan(false, o.steps);
+  if (withAi && o.order === 'ai' && !snap.plannedByAi && snap.files.length) plan(false, o.steps);
+}
+
+/** A review the AI does not plan, split differently than asked; an AI plan is kept. */
+function needsSplitByFiles(snap: Snapshot, o: StartOptions, withAi: boolean): boolean {
+  const byFiles = !withAi || o.order === 'files';
+  return byFiles && !snap.plannedByAi && snap.files.length > 0 && snap.fileSplit !== o.split;
 }

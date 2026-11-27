@@ -83,17 +83,25 @@ export function moveChunk(delta: number) {
   if (next) go({ kind: 'chunk', id: next.id });
 }
 
-export function nextPendingChunk() {
+/** Goes to the next step with pending lines, after the current one; false when there is none. */
+export function goNextPendingStep(): boolean {
   const cs = app.snap?.chunks ?? [];
   const v = app.view;
   const i = v?.kind === 'chunk' ? cs.findIndex((c) => c.id === v.id) : -1;
   const order = [...cs.slice(i + 1), ...cs.slice(0, Math.max(i, 0))];
   const next = order.find((c) => app.chunkProgress(c).pending > 0);
   if (next) go({ kind: 'chunk', id: next.id });
-  else if (app.hasLater) {
-    app.toast('All steps done. Showing what you left for later.');
-    go({ kind: 'later' });
-  } else app.toast('Everything is reviewed 🎉');
+  return !!next;
+}
+
+/** The next step with pending lines; after the last one, To do; when that is empty too, finishing. */
+export function nextPendingChunk() {
+  if (goNextPendingStep()) return;
+  if (app.hasTodo) {
+    if (app.view?.kind !== 'todo') app.toast('All steps done. Showing what is left in To do.');
+    app.todoSeen.clear();
+    go({ kind: 'todo' });
+  } else if (app.overall.total) app.showFinish = true;
 }
 
 /** Selection by gutter: plain click starts, shift extends, cmd toggles. */
@@ -131,7 +139,7 @@ function currentAnchor(): AnchorInput | null {
 }
 
 /** The step on screen, which new conversations belong to. */
-const stepOnScreen = () => (app.view?.kind === 'chunk' ? app.view.id : null);
+export const stepOnScreen = () => (app.view?.kind === 'chunk' ? app.view.id : null);
 
 /** A new conversation about the selected lines (in the box next to them), the focused hunk,
  *  else the current step, else the whole change. */
@@ -166,7 +174,7 @@ export function showConversation(t: { id: string; chunk: string | null; anchor: 
   app.convScope = !t.chunk && !t.anchor ? 'whole' : 'here';
 }
 
-const LATER_TOAST = 'Left for later. It waits in the last step, “Resolve issues left for later”.';
+const LATER_TOAST = 'Left for later. It waits in To do, the last step.';
 
 /** Starts a conversation about `anchor` (lines) in `chunk` (a step); both null: the whole change. */
 export async function startConversation(chunk: string | null, anchor: AnchorInput | null, mode: SendMode, body: string, allowEdits: boolean) {
@@ -199,8 +207,10 @@ export async function askAboutSelection(mode: SendMode, body: string, allowEdits
 export async function plan(replan: boolean, steps: StepCount) {
   if (await run(replan ? api.replanAi(steps) : api.planAi(steps))) {
     app.toast(`AI plan ready: ${app.snap?.chunks.length} chunks`);
+    // Steps arrive while the plan streams in; someone already reviewing a planned step stays there.
+    const here = app.view?.kind === 'chunk' ? app.chunk(app.view.id) : undefined;
     const first = app.snap?.chunks.find((c) => app.chunkProgress(c).pending > 0) ?? app.snap?.chunks[0];
-    if (first && !replan) go({ kind: 'chunk', id: first.id });
+    if (first && !replan && here?.origin.kind !== 'ai') go({ kind: 'chunk', id: first.id });
   }
 }
 

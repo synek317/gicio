@@ -20,6 +20,7 @@ mod models;
 mod numbered;
 mod plan;
 mod plan_labels;
+mod plan_parse;
 mod plan_prompt;
 mod programs;
 mod review_prompt;
@@ -41,8 +42,8 @@ pub use intent_check::{build_intent_check_prompt, parse_intent_check, RawEvidenc
 pub use language::Language;
 pub use model_name::ModelName;
 pub use models::detect_models;
-pub use plan::{plan, PlanRequest};
+pub use plan::{plan, PlanRequest, StepSink};
 pub use programs::{login_path, resolve_program};
-pub use run::{run, run_streaming, LogSink};
+pub use run::{run, run_streaming, run_with_text, LogSink, TextSink};
 pub use step_count::StepCount;
 pub use step_wish::StepWish;

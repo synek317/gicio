@@ -1,0 +1,56 @@
+import { focusChat, plan, selectionAnchor, startOver } from './actions';
+import { api } from './api';
+import { implementRequirements, needsWork } from './intent-actions';
+import { ACTIONS } from './keymap';
+import { runAction } from './hotkeys';
+import { leaveReview } from './nav';
+import { touchesCSharp, touchesRust } from './project-tools';
+import { exportReview, reviewWithAi, runTool } from './review-actions';
+import { app } from './state.svelte';
+import { aiCount, handToAi } from './todo-actions';
+
+/** One entry of the command palette. `keys`: shortcut combos to show next to it. */
+export interface Command {
+  id: string;
+  group: string;
+  label: string;
+  keys?: readonly string[];
+  run: () => void;
+}
+
+const err = (e: unknown) => app.toast(String(e), 'error');
+
+/** Everything the app can do right now: every keyboard action, and what used to live in menus. */
+export function commands(keybindings: Record<string, readonly string[]>): Command[] {
+  const s = app.snap;
+  if (!s) return [];
+  const step = app.view?.kind === 'chunk' ? app.view.id : null;
+  const lines = app.selection.length ? selectionAnchor() : null;
+  const rust = touchesRust(s.files);
+  const csharp = touchesCSharp(s.files);
+  const unmet = s.requirements.filter(needsWork);
+  const out: (Command | false)[] = [
+    { id: 'finish', group: 'Review', label: 'Finish: stage, commit or amend what is accepted…', run: () => (app.showFinish = true) },
+    { id: 'reviewSettings', group: 'Review', label: 'Review settings… (base, staging, steps, AI)', run: () => (app.reviewSettingsOpen = true) },
+    app.aiOn && s.plannedByAi && !s.planning && { id: 'replan', group: 'Review', label: 'Re-plan remaining steps', run: () => plan(true, s.stepCount) },
+    { id: 'export', group: 'Review', label: 'Export review as markdown…', run: exportReview },
+    { id: 'startOver', group: 'Review', label: 'Start over…', run: startOver },
+    { id: 'openRepo', group: 'Review', label: 'Open another repository…', run: leaveReview },
+    !!step && { id: 'aiReviewStep', group: 'AI', label: 'AI review of this step', run: () => reviewWithAi({ kind: 'chunk', id: step! }) },
+    !!lines && { id: 'aiReviewLines', group: 'AI', label: 'AI review of the selected lines', run: () => reviewWithAi({ kind: 'lines', ...lines! }) },
+    { id: 'aiReviewAll', group: 'AI', label: 'AI review of everything', run: () => reviewWithAi({ kind: 'all' }) },
+    { id: 'summary', group: 'AI', label: 'Summarize the whole change', run: () => (focusChat(), api.summarize().catch(err)) },
+    !!s.intent && !s.checkingIntent && { id: 'checkIntent', group: 'AI', label: 'Check the change against the description', run: () => api.checkIntent().then((n) => app.applySnapshot(n), err) },
+    unmet.length > 0 && { id: 'implement', group: 'AI', label: `Implement what the description still needs (${unmet.length})`, run: () => implementRequirements(unmet) },
+    aiCount(app.todo) > 0 && { id: 'handToAi', group: 'AI', label: `Let the AI handle To do (${aiCount(app.todo)})`, run: () => handToAi(app.todo) },
+    { id: 'aiSettings', group: 'AI', label: app.aiOn ? 'Change AI, model and reasoning…' : 'Turn on an AI…', run: () => (app.reviewSettingsOpen = true) },
+    rust && { id: 'fmt', group: 'Tools', label: 'cargo fmt', run: () => runTool('fmt') },
+    rust && { id: 'clippy', group: 'Tools', label: 'cargo clippy → findings', run: () => runTool('clippy') },
+    rust && { id: 'clippyFix', group: 'Tools', label: 'cargo clippy --fix', run: () => runTool('clippyFix') },
+    csharp && { id: 'dotnetFormat', group: 'Tools', label: 'dotnet format', run: () => runTool('dotnetFormat') },
+    csharp && { id: 'dotnetBuild', group: 'Tools', label: 'dotnet build → findings', run: () => runTool('dotnetBuild') },
+    ...ACTIONS.filter((a) => a.id !== 'palette').map((a): Command => ({ id: a.id, group: 'Keyboard', label: a.label, keys: keybindings[a.id], run: () => runAction(a.id) })),
+  ];
+  // Without AI only the command that turns one on is left of the AI group.
+  return out.filter((c): c is Command => !!c && (app.aiOn || c.group !== 'AI' || c.id === 'aiSettings'));
+}

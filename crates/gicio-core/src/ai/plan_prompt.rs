@@ -55,13 +55,14 @@ Rules:
 - {chunk_rule}
 - Order features so that ones others build on come first. Within a feature, order chunks so understanding builds up: data types and interfaces first, then core logic, then call sites and wiring, then tests, docs, config. Generated or mechanical changes (renames, formatting) go last, as their own feature.
 - Every hunk must be covered. A large hunk that mixes separate concerns (e.g. a new file with several unrelated items) may be split across chunks with row ranges like "H3:1-40" and "H3:41-90" (rows are numbered at the left of each hunk). Split only at natural boundaries such as between functions or items, never inside one.
-- Feature and chunk "title": at most ~8 words. "summary": 1-4 sentences saying what the chunk does and what the reviewer should check (risks, invariants, edge cases).
+- Feature and chunk titles: at most ~8 words. "summary": 1-4 sentences saying what the chunk does and what the reviewer should check (risks, invariants, edge cases).
 - Write titles and summaries in {language}.
 - Optionally add "notes": short explanations for spots where a reviewer would likely wonder "why?" (a non-obvious invariant, a subtle fix, a surprising API choice). Attach each to a row: {{"at":"H3:12","text":"..."}}. Most chunks need none; never restate what the code plainly says.
 - You may read repository files for context, but do not modify anything.
 {instructions}{kept}
-Respond with ONLY a JSON object, no prose:
-{{"features":[{{"title":"...","chunks":[{{"title":"...","summary":"...","hunks":["H1","H2:1-30"],"notes":[{{"at":"H2:12","text":"..."}}]}}]}}]}}
+Respond with ONLY JSON lines, no prose and no code fences: one line per chunk, in review order, each a complete JSON object on a single line. "feature" is the title of the feature the chunk belongs to; consecutive chunks of one feature share it. The reviewer starts with the first chunks while you write the rest, so write each line as soon as you have decided that chunk:
+{{"feature":"...","title":"...","summary":"...","hunks":["H1","H2:1-30"],"notes":[{{"at":"H2:12","text":"..."}}]}}
+{{"feature":"...","title":"...","summary":"...","hunks":["H3"]}}
 
 Hunks:
 

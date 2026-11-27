@@ -31,8 +31,8 @@
     <p class="picker-note">{note}</p>
   {:else}
     {#each options as o (o.value)}
-      <button class="picker-opt" class:current={o.value === value} role="option" aria-selected={o.value === value} onclick={() => pick(o.value)}>
-        <span class="picker-tick">{o.value === value ? '✓' : ''}</span><span>{o.label}</span>{#if o.badge}<span class="picker-badge">{o.badge}</span>{/if}
+      <button class="picker-opt" class:current={o.value === value} role="option" aria-selected={o.value === value} title={o.hint} onclick={() => pick(o.value)}>
+        <span class="picker-tick">{o.value === value ? '✓' : ''}</span><span class="picker-label">{o.label}</span>{#if o.badge}<span class="picker-badge">{o.badge}</span>{/if}
       </button>
     {/each}
   {/if}

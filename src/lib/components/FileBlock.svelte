@@ -62,8 +62,8 @@
     {/if}
   </header>
   {#if !collapsed}
-    {#each hunks as hunk (hunk.id)}
-      <HunkView {hunk} />
+    {#each hunks as hunk, i (hunk.id)}
+      <HunkView {hunk} solo={hunks.length === 1} siblings={hunks} first={i === 0} />
     {/each}
   {:else}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->

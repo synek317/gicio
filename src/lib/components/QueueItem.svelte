@@ -6,6 +6,7 @@
   import { app } from '../state.svelte';
   import type { Chunk } from '../types';
   import ProgressBar from './ProgressBar.svelte';
+  import StepDetails from './StepDetails.svelte';
   import StepFiles from './StepFiles.svelte';
 
   let { chunk: c, label }: { chunk: Chunk; label: string } = $props();
@@ -42,5 +43,5 @@
     </span>
     {#if st === 'done'}<span class="stamp">Done</span>{/if}
   </button>
-  {#if active}<StepFiles chunk={c} />{/if}
+  {#if active}<StepDetails chunk={c} /><StepFiles chunk={c} />{/if}
 </li>

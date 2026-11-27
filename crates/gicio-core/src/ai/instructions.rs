@@ -39,7 +39,7 @@ fn native(engine: &Engine, kind: InstructionKind) -> bool {
         Engine::Claude => matches!(kind, Claude | ClaudeSkill),
         Engine::Codex => matches!(kind, Agents),
         Engine::Copilot => matches!(kind, Copilot | Agents),
-        Engine::Custom { .. } => false,
+        Engine::Custom { .. } | Engine::NoAi => false,
     }
 }
 

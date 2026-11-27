@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { run } from '../actions';
+  import { go, run } from '../actions';
   import { api } from '../api';
-  import { implementRequirements, needsWork } from '../intent-actions';
+  import { needsWork } from '../intent-actions';
   import { renderMarkdown } from '../markdown';
   import { app } from '../state.svelte';
+  import type { TodoKind } from '../todo';
   import type { Verdict } from '../types';
   import IntentField from './IntentField.svelte';
   import RequirementCard from './RequirementCard.svelte';
@@ -25,6 +26,11 @@
     editing = true;
   }
 
+  function openTodo(kind: TodoKind) {
+    app.todoFilter = kind;
+    go({ kind: 'todo' });
+  }
+
   async function save() {
     if (await run(api.setIntent(draft.trim() || null))) editing = false;
   }
@@ -33,7 +39,7 @@
 <div class="threads-body task-panel">
   {#if editing || !s.intent}
     <div class="card">
-      <label class="task-label" for="task-intent">What should this change do?</label>
+      <label class="task-label" for="task-intent">Description: what should this change do?</label>
       <IntentField id="task-intent" bind:value={draft} />
       {#if s.intentChecked}<p class="warn-text small">Changing the text discards the result of the last check.</p>{/if}
       <div class="row">
@@ -44,15 +50,15 @@
   {:else}
     <div class="card">
       <div class="row">
-        <strong class="task-label">The task</strong>
-        {#if s.intent.source === 'commits'}<span class="badge" title="Taken from the commit messages of the change, which whoever made the change wrote. Replace it with the real task if you have it.">from commit messages</span>{/if}
+        <strong class="task-label">Description</strong>
+        {#if s.intent.source === 'commits'}<span class="badge" title="Taken from the commit messages of the change, which whoever made the change wrote. Replace it with the real task or issue if you have it.">from commit messages</span>{/if}
         <span class="spacer"></span>
         <button class="ghost small" onclick={edit}>Edit</button>
       </div>
       <div class="md task-text">{@html renderMarkdown(s.intent.text)}</div>
     </div>
     <div class="row wrap">
-      <button class:primary={!s.intentChecked || s.intentStale} class="small" disabled={s.checkingIntent} onclick={() => run(api.checkIntent())}>{s.intentChecked ? 'Check again' : 'Check the change against the task'}</button>
+      <button class:primary={!s.intentChecked || s.intentStale} class="small" disabled={s.checkingIntent} onclick={() => run(api.checkIntent())}>{s.intentChecked ? 'Check again' : 'Check the change against the description'}</button>
       {#if s.checkingIntent}<span class="spinner"></span>{/if}
     </div>
   {/if}
@@ -68,22 +74,22 @@
         {#if count('missing')}<span>· {count('missing')} missing</span>{/if}
         {#if count('unclear')}<span>· {count('unclear')} cannot tell</span>{/if}
         <span class="spacer"></span>
-        {#if toDo.length > 1}<button class="small primary" onclick={() => implementRequirements(toDo)}>Implement all ({toDo.length})</button>{/if}
+        {#if toDo.length}<button class="link small" onclick={() => openTodo('requirement')}>{toDo.length} to deal with in To do</button>{/if}
       </div>
     {:else}
       <p class="muted small hint">The AI found nothing checkable in this description. A more specific one gives better results.</p>
     {/if}
-    {#each live as r (r.id)}<RequirementCard requirement={r} />{/each}
+    {#each live as r (r.id)}<RequirementCard requirement={r} readonly />{/each}
     {#if beyond}
-      <button class="link small" onclick={() => (app.rightTab = 'findings')}>{beyond} change{beyond === 1 ? '' : 's'} the task did not ask for, in Findings</button>
+      <button class="link small" onclick={() => openTodo('finding')}>{beyond} change{beyond === 1 ? '' : 's'} the description did not ask for, in To do</button>
     {/if}
     {#if dismissed.length}
       <button class="qhead toggle-head" onclick={() => (showDismissed = !showDismissed)}>{showDismissed ? '▾' : '▸'} Dismissed <span class="muted">({dismissed.length})</span></button>
       {#if showDismissed}
-        {#each dismissed as r (r.id)}<RequirementCard requirement={r} />{/each}
+        {#each dismissed as r (r.id)}<RequirementCard requirement={r} readonly />{/each}
       {/if}
     {/if}
   {:else if !s.intent && !editing}
-    <p class="muted small hint">With a description of the task, the AI plans and reviews with the purpose of the change in mind, and it can check what is missing and what nobody asked for.</p>
+    <p class="muted small hint">With a description, the AI plans and reviews with the purpose of the change in mind, and it can check what is missing and what nobody asked for.</p>
   {/if}
 </div>

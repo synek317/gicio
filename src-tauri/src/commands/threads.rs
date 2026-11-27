@@ -24,6 +24,8 @@ pub enum SendMode {
     Ask,
     /// Left for later: the "resolve later" step hands all of these to the AI at once.
     Later,
+    /// A note that stays open and is not sent to the AI (reviews without AI).
+    Note,
 }
 
 fn excerpt(s: &Session, a: &AnchorInput) -> String {
@@ -46,7 +48,7 @@ pub fn set_thread_status(app: AppHandle, state: State<'_, AppState>, thread: Thr
     Ok(publish(&app, &s))
 }
 
-/// Adds the reviewer's message and either starts an AI job for it or leaves the thread for later.
+/// Adds the reviewer's message and starts an AI job for it, leaves the thread for later or keeps it as a note.
 #[tauri::command]
 pub fn send_message(app: AppHandle, state: State<'_, AppState>, thread: ThreadId, body: String, mode: SendMode, allow_edits: Option<bool>) -> Result<Snapshot, String> {
     let mut s = state.session()?;

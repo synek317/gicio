@@ -63,7 +63,7 @@ export function keepHover() {
  *  (selecting `length` characters from the location, or the whole line). */
 export function openLocation(loc: SourceLocation, length = 0) {
   const v = app.view;
-  const inDiff = v && (v.kind === 'chunk' || v.kind === 'file' || v.kind === 'later');
+  const inDiff = v && (v.kind === 'chunk' || v.kind === 'file' || v.kind === 'todo');
   if (inDiff && loc.repoPath && document.querySelector(`[data-line="${CSS.escape(`${loc.repoPath}|new|${loc.line + 1}`)}"]`)) {
     remember();
     scrollToLine(loc.repoPath, 'new', loc.line + 1);

@@ -2,14 +2,14 @@
   import { back, forward } from '../actions';
   import { app } from '../state.svelte';
   import { settings } from '../app-settings.svelte';
-  import CommitDialog from './CommitDialog.svelte';
   import PanelToggle from './PanelToggle.svelte';
-  import ReviewMenu from './ReviewMenu.svelte';
-  import ToolsMenu from './ToolsMenu.svelte';
+  import { prettyCombo } from '../keymap';
+  import { togglePalette } from '../palette.svelte';
+  import { setLayout } from '../layout';
+  import TopBarFinish from './TopBarFinish.svelte';
 
   const s = $derived(app.snap!);
   const repoName = $derived(s.repo.split(/[\\/]/).pop());
-  let showCommit = $state(false);
 </script>
 
 <header class="topbar">
@@ -19,22 +19,18 @@
     <button disabled={!app.future.length} onclick={forward} title="Forward (⌘] or ⌘=)">→</button>
   </div>
   <strong class="brand">gicio</strong>
-  <span class="repo" title={s.repo}>{repoName}</span>
-  <span class="muted">vs</span>
-  <code title={s.baseCommit}>{s.baseRef === 'HEAD' ? 'HEAD (uncommitted)' : s.baseRef}</code>
+  <button class="ghost review-target" onclick={() => (app.reviewSettingsOpen = true)} title="{s.repo} against {s.baseCommit}. Click for the review settings: base, staging, AI, steps">
+    <span class="repo">{repoName}</span>
+    <span class="muted">vs</span>
+    <code>{s.baseRef === 'HEAD' ? 'HEAD (uncommitted)' : s.baseRef}</code>
+  </button>
   <span class="spacer"></span>
   <div class="seg">
-    <button class:active={app.layout === 'split'} onclick={() => (app.layout = 'split')}>Split</button>
-    <button class:active={app.layout === 'unified'} onclick={() => (app.layout = 'unified')}>Unified</button>
+    <button class:active={app.layout === 'split'} onclick={() => setLayout('split')}>Split</button>
+    <button class:active={app.layout === 'unified'} onclick={() => setLayout('unified')}>Unified</button>
   </div>
-  {#if s.stageMode === 'index'}
-    <button onclick={() => (showCommit = true)} title="Accepted lines are staged in git; commit them">Commit…</button>
-  {/if}
-  <ToolsMenu />
-  <ReviewMenu />
+  <TopBarFinish />
+  <button onclick={() => togglePalette(false)} title="All commands: review actions (start over, export, another repository…), AI, tools, shortcuts">Commands <kbd>{prettyCombo(settings.value.keybindings.palette?.[0] ?? 'mod+k')}</kbd></button>
   <button class="ghost" onclick={() => (settings.open = true)} title="Settings">⚙</button>
-  <button class="ghost" onclick={() => (app.showHelp = true)} title="Keyboard shortcuts">?</button>
   <PanelToggle side="right" />
 </header>
-
-{#if showCommit}<CommitDialog close={() => (showCommit = false)} />{/if}

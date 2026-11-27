@@ -50,18 +50,23 @@ Gicio (roughly "GHEE-cho") is a playful, affectionate way to say "all good" in P
 2. The AI reads the whole diff and plans **review steps**: one feature at a time, a large feature split
    into several steps (shown nested under it), ordered so that understanding builds up
    (types → logic → wiring → tests). A big hunk or a new file can be split across steps. The AI adds
-   short **notes (?)** where a reviewer would likely wonder "why?".
+   short **notes (?)** where a reviewer would likely wonder "why?". Steps show up as the AI writes
+   the plan, so you can start before it is done. Whitespace-only edits, code moved unchanged and import
+   changes are found without the AI and go to one **Mechanical changes** step.
 3. You go through the steps. Every changed line is **pending**, **accepted** or **put off for later**.
    Marks follow the code when the diff moves. Finished steps stay in the list, struck through and
    stamped "Done".
 4. Select lines and type your question in the box that appears next to them: **start a conversation**
    (the AI answers now) or **add it for later**.
-   Everything left for later, lines and conversations, waits in the last step, **Resolve issues left
-   for later**, where the AI can take all of it in one go.
+   Everything still waiting for a decision waits in the last step, **To do**: lines and conversations
+   left for later, AI changes to keep or undo, findings, and what the task still needs. The AI can take
+   all of it in one go. `Space` always goes to the next thing: a step with pending lines, then each
+   item in To do.
 5. When the AI edits code, gicio re-reads the working tree. Changed hunks stay in their step, and new
    code becomes a follow-up step (after the discussed step, or at the end for issues resolved later).
-6. When every line is accepted, gicio asks what to do with the change: leave git alone, stage it,
-   commit it, or add it to the last commit.
+6. When every line is accepted and To do is empty, gicio asks what to do with the change: leave git
+   alone, stage it, commit it, or add it to the last commit. **Finish…** (or **Commit…**) in the top
+   bar does the same at any time for what is accepted so far.
 
 Nothing is committed unless you say so. The AI only edits your working tree, and only when you let it.
 
@@ -73,6 +78,12 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
 - Choose how the AI splits the change: few large steps, balanced, many small steps, or in your own
   words ("10 steps", "as few as possible"). Set it when starting a review or in Review settings.
   **Re-plan remaining steps** (in the **Review** menu) plans again only the steps you have not started.
+  Steps appear while the AI writes the plan; what it has not planned yet waits under "Still being
+  planned", one step per file, and can be reviewed already.
+- **Mechanical changes**, found without AI and left out of what the AI plans: hunks that only change
+  whitespace (not in indentation-sensitive languages, and never inside string literals), blocks of
+  code moved unchanged (notes on both ends say where it went) and import-only changes (Rust, C#,
+  JS/TS, Python, Go, Java, Kotlin, Scala, Swift).
 - Side-by-side or unified diff (added and deleted files are always unified), with syntax highlighting
   and word-level highlights of what changed inside a line. Whitespace-only changes can be ignored.
 - More context on demand: 20 more lines above or below a hunk, or the whole enclosing function
@@ -84,25 +95,32 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
   "✓ thread_local!" (in C#: "✓ class Order", "✓ method GetAsync", "✓ property Name", "✓ using ×3")
   button sits on each changed item's first line (also in the right-click menu), and
   hunks inside a function offer to accept the enclosing one.
-- "Resolve issues left for later": the last step gathers everything you put off, lines and
-  conversations, to come back to at the end.
+- **To do**, the last step: everything still waiting for a decision, in one list with a filter by
+  kind: AI changes to keep or undo, conversations left for later, findings (AI reviews, clippy,
+  dotnet build, changes beyond the task) and requirements the change does not meet yet. **Let the AI
+  handle them** fixes, answers and implements all of it as AI jobs; below the list are the lines you
+  put off. The review counts as finished only when To do is empty.
 - File tree with per-file and per-folder progress. Files of the current step are marked, files currently
   on screen are highlighted, and the file under your pointer is highlighted more subtly. The selected
   step also lists its files right under it in the step list.
 - Sticky file bar while scrolling, with one-click "Accept file" / "Accept this part". Accepted files
   collapse (`x` folds or unfolds the current one), and anything accepted can be taken back
   ("↺ Unaccept" on a hunk, file or step, also from the step list). Jump between files with `f` /
-  `Shift+F`, between hunks with `j` / `k`, and to the next step with pending lines with `Space`.
+  `Shift+F`, between hunks with `j` / `k`. `Space` goes to the next thing to review: the next step
+  with pending lines; when there is none, To do, and then each of its items in turn (the code of a
+  finding or conversation, the AI change, the requirement); when nothing is left, Finish.
 - "Accept rest" (`Shift+A`) accepts everything left in the step and moves on to the next one.
 - When only lines with nothing to review are left in a file (blank lines, lone brackets like `}` or
   `});`), gicio offers to accept the whole file. You can make it always do that, or never ask.
 - Back / forward navigation (⌘− / ⌘+), undo for marks (`z`), and **Reload from disk** (`r`).
 - The **Review** menu holds everything about the review as a whole: **Review settings** (what to
   review, staging, order and number of steps, whitespace, AI; optionally saved as defaults for new
-  reviews), **Finish review**, **Start over** (discards the review's progress and goes back to the
+  reviews), **Start over** (discards the review's progress and goes back to the
   start screen, with its choices filled in) and **Open another repository**. A different base in
   Review settings opens a separate review; the progress of the previous one is kept and comes back
   when you switch back.
+- **Command palette** (⌘K or ⌘⇧P; Ctrl on Windows and Linux): every action in one searchable list,
+  including the project tools, AI reviews and everything from the menus, with its shortcut.
 - The status bar shows the progress (accepted, later, pending lines), the language server's state
   (click it to install a missing one) and the AI in use, with its model, reasoning and the number of
   project instruction files it gets.
@@ -111,12 +129,10 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
 - Optionally **stage what you accept**. Accepted lines go to the git index, including parts of files,
   and nothing else does, so you can commit exactly what you reviewed. Choose it on the start screen
   (for uncommitted changes); everything previously staged is unstaged first.
-- **Commit…** in the top bar (when accepted lines are staged) with an AI-suggested message for what
-  is staged.
-- **Finish review**: opens by itself when the last line is accepted, or any time from the **Review**
-  menu. Choose **Do nothing**, **Stage**, **Commit** or **Amend last commit** (its message comes
+- **Finish…** in the top bar (**Commit…** when accepted lines are staged): opens by itself when the
+  review is finished, or any time to deal with what is accepted so far. Choose **Do nothing**, **Stage**, **Commit** or **Amend last commit** (its message comes
   prefilled); for a commit the AI suggests a message. Only accepted lines are staged or committed,
-  even if the review is not finished. Then **Apply** and keep reviewing, or **Apply and close gicio**.
+  even if the review is not finished. Then **Apply and keep reviewing**, or **Apply and close gicio**.
 - **Export** the review (progress, summary, task and requirements, discussions, open findings) as markdown.
 
 **Talking to the AI**
@@ -124,13 +140,13 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
   top of the Conversations tab goes between them. Resolved conversations fold away.
 - Conversations about lines, a step or the whole change, with two actions:
   - **Start conversation**: the AI answers now.
-  - **Add for later**: it waits in the last step; **Let the AI resolve them** sends all of them to the
-    AI as one task (like submitting a GitHub review), or you resolve them yourself.
+  - **Add for later**: it waits in To do; **Let the AI handle them** sends all of them to the AI as
+    one task (like submitting a GitHub review), or you resolve them yourself.
 - Conversations, findings and AI notes follow their code when it moves; when it is changed or removed
   they are marked *outdated* and disappear from the code.
 - **AI changes** on their own: every AI job that edits code (and `cargo fmt` / `clippy --fix` /
   `dotnet format`) is recorded as a snapshot of the working tree before and after it. "Show changes"
-  under its note, or the "AI changes to check" list above the steps, shows only what that job changed.
+  under its note, or its entry in To do, shows only what that job changed.
   **Accept** keeps it and counts the lines it wrote as reviewed; **Reject** puts its files back as they
   were before it (files you edited again since are left alone).
 - Live **AI activity** panel showing what the AI is doing (files read, edits, commands), with **Stop**.
@@ -161,13 +177,14 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
   may be out of date.
 - **AI review** of the whole change, one step, or selected lines. The AI acts as a strict reviewer and
   reports findings (bugs, edge cases, swallowed errors, dead code, made-up APIs…) next to the code
-  and in a Findings tab, with **Fix**, **Fix all**, **Discuss** and **Dismiss**.
+  and in To do, with **Fix**, **Discuss** and **Dismiss** (and all of them at once). **AI review** on
+  each step, in To do and in the command palette.
 - Lock files and generated code (`Cargo.lock`, `package-lock.json`, `*.min.js`, `dist/**`…) are left
   out of AI planning, reviews and summaries by default; the patterns are configurable in Settings.
-- **cargo fmt**, **cargo clippy** (whole workspace, all targets; warnings become findings) and
-  **cargo clippy --fix** from the Tools menu.
-- For C#: **dotnet format** and **dotnet build** (a full rebuild of the solution; compiler and
-  analyzer warnings become findings) from the Tools menu.
+- **cargo clippy** (whole workspace, all targets) and, for C#, **dotnet build** (a full rebuild of
+  the solution) run in the background when a review opens; their warnings in changed files become
+  findings in To do (turn it off in Settings → Preferences). **cargo fmt**, **cargo clippy --fix**
+  and **dotnet format** are in the command palette; what they change is an AI change to keep or undo.
 
 **Code navigation and editing**
 - Language server integration (rust-analyzer for Cargo projects, csharp-ls for .NET ones): hover,

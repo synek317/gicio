@@ -4,6 +4,9 @@
   import { progressIcons, progressTooltip } from '../progress-icon';
   import { app } from '../state.svelte';
   import type { Chunk } from '../types';
+
+  /** Mirrors `gicio_core::review::PENDING_GROUP`. */
+  const PENDING_GROUP = 'Still being planned';
   import ProgressBar from './ProgressBar.svelte';
   import QueueItem from './QueueItem.svelte';
 
@@ -23,7 +26,7 @@
   <button class="qitem qgroup-head {st}" onclick={open} title="Go to the first step of this feature with something left">
     <span class="qicon" title={progressTooltip(st, p)}>{progressIcons[st]}</span>
     <span class="qtext">
-      <span class="qtitle">{label}. {title}</span>
+      <span class="qtitle">{label}. {title}{#if title === PENDING_GROUP && app.snap?.planning} <span class="spinner"></span>{/if}</span>
       <span class="qmeta">{steps.length} steps · {p.total} lines</span>
       {#if st !== 'done'}<ProgressBar {p} thin />{/if}
     </span>

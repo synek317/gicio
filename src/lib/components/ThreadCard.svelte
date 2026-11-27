@@ -18,6 +18,7 @@
   const a = $derived(thread.anchor);
   const active = $derived(app.activeThread === thread.id);
   const job = $derived(app.jobForThread(thread.id));
+  /** Open is the usual state, which the buttons already show; only the others get a badge. */
   const label = { open: 'open', deferred: 'later', resolved: 'resolved' };
 
   // Resolved conversations fold away; reopening unfolds them. The user can toggle any time.
@@ -48,10 +49,10 @@
       {#if a}{a.path}:{a.side === 'old' ? '−' : '+'}{a.start}{a.end > a.start ? `–${a.end}` : ''}{:else if thread.chunk}{app.chunk(thread.chunk)?.title ?? 'step'}{:else}Whole change{/if}
     </button>
     {#if a?.outdated}<span class="badge outdated" title="The code this conversation was about has changed or been removed">outdated</span>{/if}
-    <span class="badge st-{thread.status}">{label[thread.status]}</span>
+    {#if thread.status !== 'open'}<span class="badge st-{thread.status}">{label[thread.status]}</span>{/if}
     <span class="thread-actions">
       {#if thread.status !== 'resolved'}<button class="small resolve" onclick={(e) => setStatus(e, 'resolved')} title="Mark as done">✓ Resolve</button>{/if}
-      {#if thread.status === 'open'}<button class="ghost small" onclick={(e) => setStatus(e, 'deferred')} title="Leave it for the “Resolve issues left for later” step">Later</button>{/if}
+      {#if thread.status === 'open'}<button class="ghost small" onclick={(e) => setStatus(e, 'deferred')} title="Leave it for later, in To do">Later</button>{/if}
       {#if thread.status !== 'open'}<button class="ghost small" onclick={(e) => setStatus(e, 'open')}>Reopen</button>{/if}
     </span>
   </header>
@@ -65,7 +66,7 @@
     {/if}
     <Messages messages={thread.messages} busy={thread.busy} {job} busyText="{app.snap?.backend.engine.kind} is working{thread.allowEdits ? ' (may edit code)' : ''}…" />
     {#if !thread.busy}
-      <Composer {send} bind:allowEdits reply oneLine placeholder="Reply… (⌘↵ asks the AI)" />
+      <Composer {send} bind:allowEdits reply oneLine placeholder={app.aiOn ? 'Reply… (⌘↵ asks the AI)' : 'Add to the note…'} />
     {/if}
   {/if}
 </div>

@@ -41,6 +41,9 @@ pub enum Engine {
     Codex,
     Copilot,
     Custom { command: ShellCommand },
+    /// The reviewer chose to review without AI: nothing is run.
+    #[serde(rename = "none")]
+    NoAi,
 }
 
 impl Engine {
@@ -50,6 +53,7 @@ impl Engine {
             Engine::Codex => "codex",
             Engine::Copilot => "copilot",
             Engine::Custom { .. } => "custom",
+            Engine::NoAi => "no AI",
         }
     }
 }

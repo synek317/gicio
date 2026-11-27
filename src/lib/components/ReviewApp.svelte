@@ -10,10 +10,17 @@
   import ThreadsPanel from './ThreadsPanel.svelte';
   import TopBar from './TopBar.svelte';
   import { find } from '../find.svelte';
-  import { panelColumn, panelPref } from '../panels.svelte';
+  import { panelColumn, panelVisible, trackWindowWidth } from '../panels.svelte';
   import { app } from '../state.svelte';
+  import { runBackgroundChecks } from '../background-checks';
 
   const v = $derived(app.view);
+  let windowWidth = $state(window.innerWidth);
+  $effect(() => trackWindowWidth(windowWidth));
+
+  $effect(() => {
+    if (app.snap) runBackgroundChecks(app.snap);
+  });
 
   // Offer to wrap up when the last change gets accepted (not when an already finished review opens).
   let wasFinished = app.finished;
@@ -24,10 +31,12 @@
   });
 </script>
 
+<svelte:window bind:innerWidth={windowWidth} />
+
 <div class="app layout-{app.layout}" style:--left-panel={panelColumn('left')} style:--right-panel={panelColumn('right')}>
   <TopBar />
   <Sidebar />
-  {#if panelPref('left').visible}<PanelResizer side="left" />{/if}
+  {#if panelVisible('left')}<PanelResizer side="left" />{/if}
   <main id="diff-scroll" class="main" class:no-scroll={v?.kind === 'source'}>
     {#if v?.kind === 'source'}
       {#key `${v.absPath}#${app.fileRev}`}<FileView absPath={v.absPath} repoPath={v.repoPath} line={v.line} col={v.col ?? null} len={v.len ?? 0} title={v.title} />{/key}
@@ -43,6 +52,6 @@
   </main>
   {#if find.open}<FindBar />{/if}
   <ThreadsPanel />
-  {#if panelPref('right').visible}<PanelResizer side="right" />{/if}
+  {#if panelVisible('right')}<PanelResizer side="right" />{/if}
   <StatusBar />
 </div>
