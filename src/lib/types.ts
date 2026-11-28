@@ -56,7 +56,7 @@ export interface Requirement { id: string; text: string; verdict: Verdict; note:
 export interface Finding { id: string; source: 'ai' | 'clippy' | 'dotnet' | 'intent'; severity: Severity; path: string; side: Side; line: number; endLine: number; title: string; detail: string; status: FindingStatus; outdated?: boolean; code?: string; suggestion?: string | null }
 /** The AI reviewer's overall verdict on what it last reviewed (markdown). */
 export interface AiConclusions { title: string; text: string; findings: number }
-export type ReviewScope = { kind: 'all' } | { kind: 'chunk'; id: string } | { kind: 'lines'; path: string; side: Side; start: number; end: number };
+export type ReviewScope = { kind: 'all' } | { kind: 'chunk'; id: string } | { kind: 'file'; path: string } | { kind: 'lines'; path: string; side: Side; start: number; end: number };
 export type Tool = 'fmt' | 'clippy' | 'clippyFix' | 'dotnetFormat' | 'dotnetBuild';
 export interface Symbol { name: string; kind: number; start: number; end: number }
 /** How many review steps the AI should plan. */

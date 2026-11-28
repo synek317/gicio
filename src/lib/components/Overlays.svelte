@@ -7,6 +7,7 @@
   import FinishDialog from './FinishDialog.svelte';
   import CommandPalette from './CommandPalette.svelte';
   import ReviewSettingsModal from './ReviewSettingsModal.svelte';
+  import DescriptionModal from './DescriptionModal.svelte';
   import { palette } from '../palette.svelte';
   import { keepHover, leaveCode, lspPromptShown } from '../lsp';
   import { renderMarkdown } from '../markdown';
@@ -35,6 +36,7 @@
 {#if lspPromptShown()}<LspPrompt />{/if}
 {#if app.showFinish && app.snap}<FinishDialog />{/if}
 {#if app.reviewSettingsOpen && app.snap}<ReviewSettingsModal close={() => (app.reviewSettingsOpen = false)} />{/if}
+{#if app.descriptionOpen && app.snap}<DescriptionModal />{/if}
 {#if palette.open && app.snap}<CommandPalette />{/if}
 
 <NoticePopups />

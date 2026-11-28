@@ -168,6 +168,11 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
   staging, how to split the review, whitespace, the AI; optionally saved as defaults for new reviews.
   A different base opens a separate review; the progress of the previous one is kept and comes back
   when you switch back.
+- **Tools** menu in the top bar: cargo clippy (only check) and clippy with fixes, cargo fmt, dotnet
+  build and dotnet format (for the languages the change touches), an AI review of the current file
+  or of everything, **Start over**, and the command palette.
+- **⌃⇧X** (Ctrl+Shift+X) blows the focused panel, the diff or the conversations, up to the whole
+  window; press it again to bring the rest back.
 - **Command palette** (⌘K or ⌘⇧P; Ctrl on Windows and Linux): every action in one searchable list,
   with its shortcut: the review as a whole (**Start over**, which discards the review's progress and
   goes back to the start screen with its choices filled in; **Export**; **Open another
@@ -232,7 +237,8 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
 **Catching slop**
 - **Check the change against the description**: a diff shows what was done, not what was skipped.
   Type or paste what the change was supposed to do (the task, your prompt to the agent, an issue) or
-  load it from a file, on the start screen or in the **Description** tab; without it, the commit
+  load it from a file, on the start screen or under **Description** in the top bar (the window's
+  title bar on macOS), which opens it with its check in a window; without it, the commit
   messages of the change are used. The AI then plans and reviews with the purpose in mind, and on
   request splits the description into requirements: each is **done**, **partly done**, **missing** or
   **cannot tell from the code**, with links to the code. Unfinished ones have **Implement**,

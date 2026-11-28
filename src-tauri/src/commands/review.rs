@@ -75,10 +75,11 @@ pub fn export_review(state: State<'_, AppState>) -> Result<String, String> {
 pub enum ReviewScope {
     All,
     Chunk { id: ChunkId },
+    File { path: FilePath },
     Lines { path: FilePath, side: Side, start: u32, end: u32 },
 }
 
-/// The AI reviews the whole change, one step or selected lines and reports findings.
+/// The AI reviews the whole change, one step, one file or selected lines and reports findings.
 #[tauri::command]
 pub fn ai_review(app: AppHandle, state: State<'_, AppState>, scope: ReviewScope, focus: Option<String>) -> Result<(), String> {
     let s = state.session()?;
@@ -87,6 +88,11 @@ pub fn ai_review(app: AppHandle, state: State<'_, AppState>, scope: ReviewScope,
         ReviewScope::Chunk { id } => {
             let c = s.chunk(&id).ok_or("no such step")?;
             (c.hunks.clone(), format!("AI review: {}", c.title), focus)
+        }
+        ReviewScope::File { path } => {
+            let file = s.file(&path).ok_or("file not in the change")?;
+            let refs = file.hunks.iter().map(HunkRef::of).collect();
+            (refs, format!("AI review: {path}"), Some(focus.map(|f| format!("{f} (only {path})")).unwrap_or(format!("only {path}"))))
         }
         ReviewScope::Lines { path, side, start, end } => {
             let file = s.file(&path).ok_or("file not in the change")?;

@@ -3,6 +3,7 @@
   import { EditorState } from '@codemirror/state';
   import { EditorView, keymap } from '@codemirror/view';
   import { languageFor } from '../cm-language';
+  import { syntaxColors } from '../cm-syntax';
   import { currentChunkId } from '../actions';
   import { api } from '../api';
   import { lspExtensions } from '../cm-lsp';
@@ -58,6 +59,7 @@
             extensions: [
               basicSetup,
               ...languageFor(absPath),
+              syntaxColors(absPath),
               themed.extension(theme.current),
               EditorState.readOnly.of(!path),
               keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => (save(), true) }]),

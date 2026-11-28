@@ -57,6 +57,6 @@
     {#if app.composer}<button class="ghost small" onclick={() => (app.composer = null)} title="Back to the step (Esc)">✕</button>{/if}
   </div>
   {#key draftKey}
-    <Composer {send} initial={draft} {focus} oneLine placeholder={app.aiOn ? 'Question, doubt or change request… (⌘↵ asks the AI)' : 'Note, doubt or change request…'} />
+    <Composer {send} initial={draft} {focus} rows={4} placeholder={app.aiOn ? 'Question, doubt or change request… (⌘↵ asks the AI)' : 'Note, doubt or change request…'} />
   {/key}
 </div>

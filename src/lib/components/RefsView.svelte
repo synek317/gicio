@@ -1,5 +1,7 @@
 <script lang="ts">
+  import CodeText from './CodeText.svelte';
   import { openLocation } from '../lsp';
+  import { previewColors } from '../preview-colors.svelte';
   import type { SourceLocation } from '../types';
 
   let { title, locs }: { title: string; locs: SourceLocation[] } = $props();
@@ -18,7 +20,7 @@
       <header class="file-head"><span class="path">{file}</span></header>
       {#each items as l}
         <button class="ref-row" onclick={() => openLocation(l)}>
-          <span class="no">{l.line + 1}</span><code>{l.preview ?? ''}</code>
+          <span class="no">{l.line + 1}</span><code><CodeText tokens={previewColors.tokens(l.preview ?? '', file)} text={l.preview ?? ''} /></code>
         </button>
       {/each}
     </div>

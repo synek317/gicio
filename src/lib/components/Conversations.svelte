@@ -71,12 +71,12 @@
 
 <div class="conversations">
 <div class="threads-body" bind:this={body}>
-  <button class="qhead toggle-head" onclick={() => (app.convScope = wholeOpen ? 'here' : 'whole')} title="Show the summary and the conversation about the change as a whole at the bottom, instead of this step's (t)">
+  <button class="conv-tile" class:open={wholeOpen} onclick={() => (app.convScope = wholeOpen ? 'here' : 'whole')} title="Show the summary and the conversation about the change as a whole at the bottom, instead of this step's (t)">
     {wholeOpen ? '▾' : '▸'} Whole change <span class="muted">{app.aiOn ? 'summary and conversation' : 'notes'}{wholeCount ? ` · ${wholeCount}` : ''}</span>{#if app.snap?.chatBusy} <span class="spinner"></span>{/if}
   </button>
 
   {#if sections.other.length}
-    <button class="qhead toggle-head" onclick={() => (showOther = !showOther)}>
+    <button class="conv-tile" class:open={showOther} onclick={() => (showOther = !showOther)}>
       {showOther ? '▾' : '▸'} {app.view?.kind === 'chunk' ? 'Other steps' : 'Elsewhere'} <span class="muted">({sections.other.length})</span>
     </button>
     {#if showOther}
@@ -84,7 +84,7 @@
     {/if}
   {/if}
   {#if sections.resolved.length}
-    <button class="qhead toggle-head" onclick={() => (showResolved = !showResolved)}>
+    <button class="conv-tile" class:open={showResolved} onclick={() => (showResolved = !showResolved)}>
       {showResolved ? '▾' : '▸'} Resolved <span class="muted">({sections.resolved.length})</span>
     </button>
     {#if showResolved}
@@ -96,7 +96,7 @@
     <WholeChange />
     {#each sections.whole as t (t.id)}<ThreadCard thread={t} />{/each}
   {:else}
-  <h4 class="qhead">{hereLabel}</h4>
+  <h4 class="qhead conv-here">{hereLabel}</h4>
   {#each sections.here as t (t.id)}
     <ThreadCard thread={t} />
   {:else}

@@ -11,12 +11,14 @@
   import TopBar from './TopBar.svelte';
   import { find } from '../find.svelte';
   import { panelColumn, panelVisible, trackWindowWidth } from '../panels.svelte';
+  import { maximize, trackFocusedPanel } from '../panel-maximize.svelte';
   import { app } from '../state.svelte';
   import { runBackgroundChecks } from '../background-checks';
 
   const v = $derived(app.view);
   let windowWidth = $state(window.innerWidth);
   $effect(() => trackWindowWidth(windowWidth));
+  $effect(() => trackFocusedPanel());
 
   $effect(() => {
     if (app.snap) runBackgroundChecks(app.snap);
@@ -43,7 +45,7 @@
 
 <svelte:window bind:innerWidth={windowWidth} />
 
-<div class="app layout-{app.layout}" style:--left-panel={panelColumn('left')} style:--right-panel={panelColumn('right')}>
+<div class="app layout-{app.layout}" class:max-main={maximize.panel === 'main'} class:max-right={maximize.panel === 'right'} style:--left-panel={panelColumn('left')} style:--right-panel={panelColumn('right')}>
   <TopBar />
   <Sidebar />
   {#if panelVisible('left')}<PanelResizer side="left" />{/if}

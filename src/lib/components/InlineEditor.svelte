@@ -5,9 +5,12 @@
   import { EditorView, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view';
   import { unifiedMergeView } from '@codemirror/merge';
   import { languageFor } from '../cm-language';
+  import { syntaxColors } from '../cm-syntax';
+  import { syntaxColorsInDeletions } from '../cm-syntax-deletions';
   import { currentChunkId } from '../actions';
   import { api } from '../api';
   import { app } from '../state.svelte';
+  import { texts } from '../texts.svelte';
   import { themeSlot } from '../themes/cm-theme';
   import { theme } from '../themes/theme.svelte';
   import type { Hunk } from '../types';
@@ -17,9 +20,11 @@
    *  The region is fixed when editing starts; snapshots arriving meanwhile do not move it. */
   let { hunk }: { hunk: Hunk } = $props();
 
-  const { path, from, to, original } = untrack(() => {
+  const { path, from, to, original, oldFrom } = untrack(() => {
     const news = hunk.lines.map((l) => l.newNo).filter((n): n is number => n != null);
+    const olds = hunk.lines.filter((l) => l.kind !== 'added').map((l) => l.oldNo);
     return {
+      oldFrom: olds[0] ?? null,
       path: hunk.path,
       // A hunk that only removes lines has none on the new side: the edit inserts after `newStart`.
       from: news[0] ?? hunk.newStart + 1,
@@ -36,6 +41,8 @@
   let saving = $state(false);
 
   const regionOf = (text: string) => text.split('\n').slice(from - 1, to).join('\n');
+  /** The lines above a region, so its colours start in the right state (e.g. inside a comment). */
+  const above = (text: string | undefined, first: number | null) => (text && first ? text.split('\n').slice(0, first - 1).join('\n') : '');
 
   async function save() {
     if (!view || saving) return;
@@ -92,6 +99,8 @@
               unifiedMergeView({ original, mergeControls: false, gutter: false, highlightChanges: false }),
               EditorView.lineWrapping,
               ...languageFor(path),
+              syntaxColors(path, above(text, from)),
+              syntaxColorsInDeletions(path, above(untrack(() => texts.entries[path]?.texts?.old), oldFrom)),
               themed.extension(theme.current),
               keymap.of([
                 { key: 'Mod-s', preventDefault: true, run: () => (save(), true) },

@@ -4,6 +4,7 @@ import { implementRequirements, needsWork } from './intent-actions';
 import { ACTIONS } from './keymap';
 import { runAction } from './hotkeys';
 import { leaveReview } from './nav';
+import { currentFilePath } from './current-file';
 import { touchesCSharp, touchesRust } from './project-tools';
 import { syncComments, requestKind } from './pull-request-comments';
 import { exportReview, reviewWithAi, runTool } from './review-actions';
@@ -34,8 +35,10 @@ export function commands(keybindings: Record<string, readonly string[]>): Comman
   const rust = touchesRust(s.files);
   const csharp = touchesCSharp(s.files);
   const unmet = s.requirements.filter(needsWork);
+  const file = currentFilePath();
   const out: (Command | false)[] = [
     { id: 'finish', group: 'Review', label: 'Finish: stage, commit or amend what is accepted…', run: () => (app.showFinish = true) },
+    app.aiOn && { id: 'description', group: 'Review', label: 'Description: what the change should do, and the check against it…', run: () => (app.descriptionOpen = true) },
     { id: 'reviewSettings', group: 'Review', label: 'Review settings… (base, staging, steps, AI)', run: () => (app.reviewSettingsOpen = true) },
     app.aiOn && s.plannedByAi && !s.planning && { id: 'replan', group: 'Review', label: 'Re-plan remaining steps', run: () => plan(true, s.stepCount) },
     { id: 'export', group: 'Review', label: 'Export review as markdown…', run: exportReview },
@@ -43,6 +46,7 @@ export function commands(keybindings: Record<string, readonly string[]>): Comman
     { id: 'startOver', group: 'Review', label: 'Start over…', run: startOver },
     { id: 'openRepo', group: 'Review', label: 'Open another repository…', run: leaveReview },
     !!step && { id: 'aiReviewStep', group: 'AI', label: 'AI review of this step', run: () => reviewWithAi({ kind: 'chunk', id: step! }) },
+    !!file && { id: 'aiReviewFile', group: 'AI', label: `AI review of the current file (${file})`, run: () => reviewWithAi({ kind: 'file', path: file! }) },
     !!lines && { id: 'aiReviewLines', group: 'AI', label: 'AI review of the selected lines', run: () => reviewWithAi({ kind: 'lines', ...lines! }) },
     { id: 'aiReviewAll', group: 'AI', label: 'AI review of everything', run: () => reviewWithAi({ kind: 'all' }) },
     { id: 'summary', group: 'AI', label: 'Summarize the whole change', run: () => (focusChat(), api.summarize().catch(err)) },

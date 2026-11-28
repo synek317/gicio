@@ -1,7 +1,9 @@
 <script lang="ts">
+  import CodeText from './CodeText.svelte';
+  import { previewColors } from '../preview-colors.svelte';
   import { openHit, search } from '../project-search.svelte';
   import { app } from '../state.svelte';
-  import type { FileHits, LineHit } from '../types';
+  import type { FileHits } from '../types';
 
   /** One file of the project search results, with its matching lines. */
   let { file }: { file: FileHits } = $props();
@@ -12,19 +14,6 @@
   const dir = $derived(file.path.split('/').slice(0, -1).join('/'));
   /** Files in the change under review carry their status, like in the file tree. */
   const status = $derived(app.files.get(file.path)?.status);
-
-  /** The preview cut into plain text and matches. */
-  function pieces(hit: LineHit): { text: string; on: boolean }[] {
-    const out: { text: string; on: boolean }[] = [];
-    let at = 0;
-    for (const [from, to] of hit.ranges) {
-      if (from > at) out.push({ text: hit.preview.slice(at, from), on: false });
-      out.push({ text: hit.preview.slice(from, to), on: true });
-      at = to;
-    }
-    if (at < hit.preview.length) out.push({ text: hit.preview.slice(at), on: false });
-    return out;
-  }
 </script>
 
 <div class="search-file">
@@ -39,7 +28,7 @@
     {#each file.lines as hit (hit.line)}
       <button class="search-hit" class:active={search.active === `${file.path}:${hit.line}`} onclick={() => openHit(file, hit)} title="{file.path}:{hit.line}">
         <span class="no">{hit.line}</span>
-        <code>{#each pieces(hit) as p}{#if p.on}<mark>{p.text}</mark>{:else}{p.text}{/if}{/each}</code>
+        <code><CodeText tokens={previewColors.tokens(hit.preview, file.path)} text={hit.preview} hl={hit.ranges} hlClass="hit-match" /></code>
       </button>
     {/each}
   {/if}

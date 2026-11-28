@@ -55,9 +55,14 @@ export function scrollToFile(path: string) {
   });
 }
 
-export function toggleCurrentFile() {
+/** The file whose block is at the top of the viewport. */
+export function topFilePath(): string | undefined {
   const blocks = [...document.querySelectorAll<HTMLElement>('.file-block')];
-  const path = blocks[currentIndex(blocks)]?.dataset.path;
+  return blocks[currentIndex(blocks)]?.dataset.path;
+}
+
+export function toggleCurrentFile() {
+  const path = topFilePath();
   if (path) setCollapsed(path, !app.collapsed[blockKey(path)]);
 }
 

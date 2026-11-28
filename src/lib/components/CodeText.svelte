@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Tok } from '../highlight';
-  let { tokens, text, hl = undefined }: { tokens: Tok[] | null; text: string; hl?: [number, number][] } = $props();
+  /** `hl`: column ranges to mark (changed words, search matches), with `hlClass`. */
+  let { tokens, text, hl = undefined, hlClass = 'ichg' }: { tokens: Tok[] | null; text: string; hl?: [number, number][]; hlClass?: string } = $props();
 
   interface Piece { text: string; style: string; col: number; changed: boolean }
 
@@ -25,4 +26,4 @@
   });
 </script>
 
-{#each pieces as p}<span data-col={p.col} style={p.style} class:ichg={p.changed}>{p.text}</span>{/each}
+{#each pieces as p}<span data-col={p.col} style={p.style} class={p.changed ? hlClass : undefined}>{p.text}</span>{/each}

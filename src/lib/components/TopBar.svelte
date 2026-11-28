@@ -5,11 +5,12 @@
   import { pullRequestLabel } from '../pull-request-url';
   import { app } from '../state.svelte';
   import { settings } from '../app-settings.svelte';
+  import DescriptionButton from './DescriptionButton.svelte';
   import PanelToggle from './PanelToggle.svelte';
-  import { prettyCombo } from '../keymap';
-  import { togglePalette } from '../palette.svelte';
   import { setLayout } from '../layout';
+  import ToolsMenu from './ToolsMenu.svelte';
   import TopBarFinish from './TopBarFinish.svelte';
+  import { macTitleBar } from '../title-bar';
 
   const s = $derived(app.snap!);
   const repoName = $derived(s.repo.split(/[\\/]/).pop());
@@ -17,13 +18,14 @@
   const openPr = () => pr && (inTauri ? openUrl(pr.url) : window.open(pr.url, '_blank'));
 </script>
 
-<header class="topbar">
+<!-- On macOS the top bar is the window's title bar: its empty parts drag the window. -->
+<header class="topbar" class:mac-titlebar={macTitleBar} data-tauri-drag-region>
   <PanelToggle side="left" />
   <div class="seg">
     <button disabled={!app.history.length} onclick={back} title="Back (⌘[ or ⌘−)">←</button>
     <button disabled={!app.future.length} onclick={forward} title="Forward (⌘] or ⌘=)">→</button>
   </div>
-  <strong class="brand">gicio</strong>
+  <strong class="brand" data-tauri-drag-region>gicio</strong>
   {#if pr}
     <button class="ghost review-target" onclick={() => (app.reviewSettingsOpen = true)} title="{pr.url}, checked out in {s.repo}, against {s.baseCommit} (where it branched off). Click for the review settings: staging, AI, steps">
       <span class="repo">{pullRequestLabel(pr.url) ?? 'Pull request'}</span>
@@ -37,13 +39,15 @@
       <code>{s.baseRef === 'HEAD' ? 'HEAD (uncommitted)' : s.baseRef}</code>
     </button>
   {/if}
-  <span class="spacer"></span>
+  <span class="spacer" data-tauri-drag-region></span>
+  {#if app.aiOn}<DescriptionButton />{/if}
+  <span class="spacer" data-tauri-drag-region></span>
   <div class="seg">
     <button class:active={app.layout === 'split'} onclick={() => setLayout('split')}>Split</button>
     <button class:active={app.layout === 'unified'} onclick={() => setLayout('unified')}>Unified</button>
   </div>
   <TopBarFinish />
-  <button onclick={() => togglePalette(false)} title="All commands: review actions (start over, export, another repository…), AI, tools, shortcuts">Commands <kbd>{prettyCombo(settings.value.keybindings.palette?.[0] ?? 'mod+k')}</kbd></button>
+  <ToolsMenu />
   <button class="ghost" onclick={() => (settings.open = true)} title="Settings">⚙</button>
   <PanelToggle side="right" />
 </header>

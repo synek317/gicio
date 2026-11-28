@@ -5,7 +5,8 @@
   import SendButtons from './SendButtons.svelte';
 
   /** Text box of every conversation. `reply` labels the buttons for an ongoing conversation; `oneLine`
-   *  starts as one line and shows the options once typed into. Bumping `focus` puts the cursor in it. */
+   *  starts as one line and shows the options once typed into; `rows`: its height once open. Bumping
+   *  `focus` puts the cursor in it. */
   let {
     send,
     allowEdits = $bindable(true),
@@ -13,6 +14,7 @@
     placeholder,
     reply = false,
     oneLine = false,
+    rows = 3,
     autofocus = false,
     focus = 0,
   }: {
@@ -22,6 +24,7 @@
     placeholder: string;
     reply?: boolean;
     oneLine?: boolean;
+    rows?: number;
     autofocus?: boolean;
     focus?: number;
   } = $props();
@@ -58,7 +61,7 @@
   }
 </script>
 
-<textarea class:reply={oneLine} bind:this={input} bind:value={body} onkeydown={key} rows={expanded ? 3 : 1} {placeholder}></textarea>
+<textarea class:reply={oneLine} bind:this={input} bind:value={body} onkeydown={key} rows={expanded ? rows : 1} {placeholder}></textarea>
 {#if expanded}
   <div class="send-row">{#if app.aiOn}<EditHint bind:checked={allowEdits} />{/if}<span class="spacer"></span><SendButtons send={submit} disabled={sending} small={reply} {reply} /></div>
 {/if}

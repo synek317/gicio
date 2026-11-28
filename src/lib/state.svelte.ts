@@ -45,7 +45,8 @@ class AppState {
    *  pixels below the top of the diff scroller, so the code stays where it was on screen. */
   editing = $state<{ hunk: string; line: number | null; offset: number | null } | null>(null);
   sidebarTab = $state<'steps' | 'files' | 'search'>('steps');
-  rightTab = $state<'conversations' | 'task'>('conversations');
+  /** The description of the change and its check, in a window over the review. */
+  descriptionOpen = $state(false);
   /** The To do list shows only one kind of item; null: all of them. */
   todoFilter = $state<TodoKind | null>(null);
   /** The To do item last shown with Space, highlighted in the list. */

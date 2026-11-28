@@ -22,7 +22,6 @@ export function discussRequirement(r: Requirement) {
   app.composerDraft = `${r.text}${r.note ? `\n\n${r.note}` : ''}`;
   app.convScope = 'here';
   showPanel('right');
-  app.rightTab = 'conversations';
 }
 
 export async function implementRequirements(rs: Requirement[]) {

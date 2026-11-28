@@ -7,6 +7,7 @@ import { closeFind, find, findStep, openFind } from './find.svelte';
 import { comboOf, type ActionId } from './keymap';
 import { togglePalette } from './palette.svelte';
 import { togglePanel } from './panels.svelte';
+import { toggleMaximize } from './panel-maximize.svelte';
 import { setLayout } from './layout';
 import { openProjectSearch } from './project-search.svelte';
 import { app } from './state.svelte';
@@ -43,15 +44,16 @@ const handlers: Record<ActionId, () => void> = {
   searchProject: () => openProjectSearch(),
   toggleLeftPanel: () => togglePanel('left'),
   toggleRightPanel: () => togglePanel('right'),
+  maximizePanel: () => toggleMaximize(),
   palette: () => togglePalette(false),
   settings: () => (settings.open = true),
   help: () => togglePalette(true),
 };
 
 /** Actions that also work while typing (in the editor or a text box). */
-const WHILE_TYPING: ActionId[] = ['back', 'forward', 'settings', 'palette', 'find', 'findNext', 'findPrev', 'searchProject'];
+const WHILE_TYPING: ActionId[] = ['back', 'forward', 'settings', 'palette', 'find', 'findNext', 'findPrev', 'searchProject', 'maximizePanel'];
 /** Actions a code editor hands over to the app instead of running its own (its search panel). */
-const FROM_EDITOR: ActionId[] = ['find', 'findNext', 'findPrev', 'searchProject', 'palette'];
+const FROM_EDITOR: ActionId[] = ['find', 'findNext', 'findPrev', 'searchProject', 'palette', 'maximizePanel'];
 
 /** Runs a keyboard action as if its key was pressed (e.g. from the command palette). */
 export function runAction(id: ActionId) {

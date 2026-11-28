@@ -29,6 +29,7 @@ export const ACTIONS = [
   { id: 'searchProject', label: 'Search the whole project', keys: ['mod+shift+f', 'alt+shift+f'] },
   { id: 'toggleLeftPanel', label: 'Show / hide the left panel', keys: ['b', 'mod+b'] },
   { id: 'toggleRightPanel', label: 'Show / hide the right panel', keys: ['shift+b', 'mod+shift+b'] },
+  { id: 'maximizePanel', label: 'Expand the focused panel (diff or conversations) to the whole window, or restore', keys: ['ctrl+shift+x', 'mod+shift+x'] },
   { id: 'palette', label: 'All commands', keys: ['mod+k', 'mod+shift+p'] },
   { id: 'settings', label: 'Settings', keys: ['mod+,', 'shift+,'] },
   { id: 'help', label: 'Keyboard help', keys: ['?', 'f1'] },

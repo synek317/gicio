@@ -152,7 +152,6 @@ export function openComposer(anchored = true) {
   const chunk = stepOnScreen();
   if (!anchor && !chunk) return focusChat();
   showPanel('right');
-  app.rightTab = 'conversations';
   app.convScope = 'here';
   app.composer = { anchor, chunk };
 }
@@ -160,7 +159,6 @@ export function openComposer(anchored = true) {
 /** Opens the conversation about the whole change. */
 export function focusChat() {
   showPanel('right');
-  app.rightTab = 'conversations';
   app.convScope = 'whole';
   app.composer = null;
   app.chatFocus++;
@@ -170,7 +168,6 @@ export function focusChat() {
 export function showConversation(t: { id: string; chunk: string | null; anchor: AnchorInput | null }) {
   app.activeThread = t.id;
   showPanel('right');
-  app.rightTab = 'conversations';
   app.convScope = !t.chunk && !t.anchor ? 'whole' : 'here';
 }
 
