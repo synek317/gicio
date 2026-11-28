@@ -23,10 +23,7 @@
 
 <div class="chunk-view">
   <header class="chunk-head">
-    <div class="title-row">
-      <h1><span class="muted feature">AI change ›</span> {change?.title ?? id}</h1>
-      {#if change?.status !== 'pending'}<span class="stamp">{change?.status}</span>{/if}
-    </div>
+    <h1><span class="muted feature">AI change ›</span> {change?.title ?? id}</h1>
     <p class="summary muted">By {change?.by}. Only what this job changed, not the whole change under review. <strong>Accept</strong> keeps it and counts the lines it wrote as reviewed; <strong>Reject</strong> puts the files back as they were before it.</p>
     {#if change}<div class="head-actions"><span class="muted">{change.files.length} file(s)</span><span class="spacer"></span><ChangeActions {change} /></div>{/if}
   </header>

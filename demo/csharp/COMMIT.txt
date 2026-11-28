@@ -1,5 +1,0 @@
-Add orders
-
-`warehouse place-order SKU:QTY... [--coupon CODE]` places an order: it
-reserves the stock, applies the large-order discount and coupons, and logs
-the order to orders.log. `warehouse list --json` prints the inventory as JSON.

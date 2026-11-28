@@ -10,5 +10,5 @@
   <button class="primary-soft" class:small onclick={(e) => (e.stopPropagation(), acceptChange(change.id))} title="Keep it: the lines the AI wrote count as reviewed">✓ Accept</button>
   <button class="danger" class:small onclick={(e) => (e.stopPropagation(), rejectChange(change.id))} title="Undo it: the files go back to how they were before">✕ Reject</button>
 {:else}
-  <span class="badge st-{change.status === 'accepted' ? 'resolved' : 'outdated'}">{change.status}</span>
+  <span class="badge {change.status === 'accepted' ? 'st-resolved' : 'outdated'}">{change.status}</span>
 {/if}

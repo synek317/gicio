@@ -46,15 +46,48 @@ Gicio (roughly "GHEE-cho") is a playful, affectionate way to say "all good" in P
 
 ## See it in action
 
-- [Reviewing a big AI-written change](docs/videos/review.mp4) (Rust, 80 s): picking the AI and its
-  effort; the AI planning steps grouped by feature; going to a definition and finding every use;
-  accepting a single line, a block, a whole file and the rest of a step; a rename across the
-  project followed by `cargo fmt` from the command palette; a question about two lines that ends
-  with the AI fixing the bug it found, its fix reviewed on its own; work handed to the AI; and the
-  panels hidden to focus on the code.
-- [Nothing slips through](docs/videos/todo.mp4) (C#, 35 s): `dotnet build` warnings next to the code,
-  the change checked against its description (what is done, partly done, missing), everything still
-  open in To do, the findings handed to the AI and its fix reviewed.
+### A whole review, start to finish
+
+A made-up bookmark manager in Rust got a big change from an AI agent. The AI plans the review, and
+from there it's a normal review: jumping to definitions, accepting what looks fine, a rename,
+`cargo fmt`. Near the end there's a question about two lines. While answering it, the AI spots a
+bug and fixes it, and the fix comes back as a small change of its own to look at.
+
+<!-- docs/videos/review.mp4 goes here, as a github.com/user-attachments/assets/… link -->
+
+### Catching what the agent skipped
+
+A C# change that builds and looks done, but isn't. The compiler warnings sit next to the code,
+checking the change against the task shows what's missing, and everything still open ends up in one
+list that you can hand back to the AI.
+
+<!-- docs/videos/todo.mp4 goes here, as a github.com/user-attachments/assets/… link -->
+
+### Short clips
+
+Accept a line, a block, a whole function, `use` or `impl`, a file, or the rest of the step:
+
+![Accepting a line, a block, a whole item, a file and the rest of a step](docs/gifs/accept.gif)
+
+Ask about any lines. Here the AI finds a bug while answering, fixes it, and you look at just its fix:
+
+![A question about two lines, answered with a fix](docs/gifs/ask.gif)
+
+Go to a definition or find every use, without leaving the review:
+
+![Go to definition and find references](docs/gifs/navigate.gif)
+
+Rename across the project, then run `cargo fmt` from the command palette:
+
+![Rename and cargo fmt](docs/gifs/rename.gif)
+
+Check the change against what it was supposed to do:
+
+![The change checked against its description](docs/gifs/description.gif)
+
+Everything still open lands in To do, and the AI can take care of it:
+
+![To do, handed to the AI](docs/gifs/todo.gif)
 
 ## How it works
 
@@ -246,35 +279,74 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
 
 ## Screenshots
 
-| | |
-|---|---|
-| ![Start screen](docs/screenshots/start.png) | ![Picking the AI, model and reasoning](docs/screenshots/start-ai.png) |
-| Start: which changes, what happens to accepted ones, the AI, the steps and the description | CLI, model and reasoning side by side, or no AI |
-| ![Picking how the review is split](docs/screenshots/start-steps.png) | ![An AI change on its own](docs/screenshots/change.png) |
-| Steps planned by the AI, or file by file, with or without AI | Only what one AI job changed, to keep or undo |
-| ![The change checked against its description](docs/screenshots/description.png) | ![To do](docs/screenshots/todo.png) |
-| The change checked against its description (C#) | To do: findings of dotnet build, what the description still needs |
-| ![File tree and unified diff](docs/screenshots/files.png) | ![Built-in editor](docs/screenshots/file.png) |
-| File tree with progress, unified layout | Built-in editor with rust-analyzer |
-| ![Command palette](docs/screenshots/palette.png) | ![Reviewing without AI](docs/screenshots/no-ai.png) |
-| Every command in one searchable list | Without AI: file by file, with notes |
-| ![Settings: shortcuts](docs/screenshots/settings.png) | |
-| Every shortcut is configurable | |
+A step half way through: one file accepted and folded away, a few lines and a block accepted, the
+rest still waiting.
 
-## Demo projects
+![A step with part of it accepted](docs/screenshots/steps.png)
 
-[`demo/`](demo/README.md) holds two small programs, one in Rust and one in C#, each with a change
-"written by an AI agent" that looks fine at first sight and hides missing requirements, unrequested
-extras, bugs and linter warnings. `demo/setup.sh` turns them into ready-to-review repositories. The
-demo README has scenarios for showing every part of gicio and a list of what is hidden in the
-changes.
+The same step with both side panels hidden, for when you just want to read the code.
 
-The videos and screenshots above show these projects. They are made by
-[`demo/video`](demo/video/README.md) (`npm run record`, `npm run screenshots`) from gicio's real UI
-and the real diffs; the answers of gicio's AI in them are written for the demo, so every recording is
-the same, and the language server and `cargo fmt` are stood in for too. What the pointer does was
-worked out once by an AI (Codex) following a short script, saved, and is played back for every
-recording.
+![Both side panels hidden](docs/screenshots/focus.png)
+
+A question about two lines. The AI answered, found a bug on the way and fixed it.
+
+![A question answered with a fix](docs/screenshots/conversation.png)
+
+Only what that one AI job changed, to keep or undo.
+
+![An AI change on its own](docs/screenshots/change.png)
+
+A `dotnet build` warning right on the line it's about.
+
+![A compiler warning next to the code](docs/screenshots/finding.png)
+
+The change checked against its task: what's done, what's half done, what's missing.
+
+![The change checked against its description](docs/screenshots/description.png)
+
+To do: everything that still needs a decision, in one list.
+
+![To do](docs/screenshots/todo.png)
+
+<details>
+<summary>More screenshots</summary>
+
+The start screen.
+
+![Start screen](docs/screenshots/start.png)
+
+Picking the CLI, the model and the reasoning effort.
+
+![Picking the AI, model and reasoning](docs/screenshots/start-ai.png)
+
+Picking how the review is split into steps.
+
+![Picking how the review is split](docs/screenshots/start-steps.png)
+
+The file tree with progress, and the unified layout.
+
+![File tree and unified diff](docs/screenshots/files.png)
+
+The built-in editor, with rust-analyzer.
+
+![Built-in editor](docs/screenshots/file.png)
+
+The command palette.
+
+![Command palette](docs/screenshots/palette.png)
+
+Reviewing without AI: file by file, with your own notes.
+
+![Reviewing without AI](docs/screenshots/no-ai.png)
+
+Every shortcut can be changed.
+
+![Settings: shortcuts](docs/screenshots/settings.png)
+
+</details>
+
+The videos, clips and screenshots show two small made-up projects. gicio's AI answers in them are
+scripted, so they come out the same every time.
 
 ## Installation
 
@@ -379,17 +451,11 @@ continued. Everything the start screen asks can be changed during a review in **
 
 For working on gicio itself, `npm install && npm run tauri dev` gives hot reload, and
 `npm run tauri build` makes the installers for your system (a macOS app bundle, `.deb`/`.rpm`/AppImage,
-or `.msi`/setup `.exe`).
+or `.msi`/setup `.exe`). How a release is made is described in [RELEASING.md](RELEASING.md).
 
 A custom AI command runs through `/bin/sh` (on Windows, `cmd.exe`). If a CLI is not found (apps
 started from Finder or the Start menu get a minimal PATH), point gicio at it with `GICIO_CLAUDE_BIN`,
 `GICIO_CODEX_BIN`, `GICIO_COPILOT_BIN`, `GICIO_RUST_ANALYZER_BIN` or `GICIO_CSHARP_LS_BIN`.
-
-### Releasing
-
-Bump the version in `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` and `package.json`, then push a
-matching tag (`git tag v0.2.0 && git push origin v0.2.0`). The [Release](.github/workflows/release.yml)
-workflow builds all platforms, publishes a GitHub release and updates `Formula/gicio.rb` for Homebrew.
 
 Review state lives in `.git/gicio/` inside the reviewed repository, one review per scope (uncommitted
 changes, or everything since a ref), so you can close the app and continue later, also after commits
