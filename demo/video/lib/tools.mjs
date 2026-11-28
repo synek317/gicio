@@ -1,6 +1,18 @@
 // The tools the AI director gets: looking at gicio (off camera, free) and acting on it (on camera,
 // with the pointer gliding like a person's). Each acting tool reports how much has been filmed.
 const ref = (d, r) => d.page.locator(`[data-demo-ref="${r}"]`).first();
+/** The element a call names: by `ref` (from look) or, in a recorded take, by `target` (see look.js). */
+async function target(d, a) {
+  if (!a.target) return ref(d, a.ref);
+  for (let i = 0; i < 100; i++) {
+    const found = await d.page.evaluate((desc) => window.__demoFind(desc), a.target);
+    if (found) return ref(d, found);
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`not on screen: ${a.target.key}`);
+}
+/** The changed or context line on the new side of `path` containing `text`. */
+const line = (d, path, text) => d.page.locator(`.line[data-line^="${path}|new|"]`).filter({ hasText: text }).first();
 const str = (description) => ({ type: 'string', description });
 const num = (description) => ({ type: 'number', description });
 
@@ -32,14 +44,24 @@ export const tools = [
     camera: true,
     description: 'Moves the pointer to the element with this ref (from look) and clicks it.',
     input: { ref: str('e.g. e12') },
-    run: (d, a) => d.click(ref(d, a.ref), { after: 350 }),
+    run: async (d, a) => d.click(await target(d, a), { after: 450 }),
   },
   {
     name: 'point',
     camera: true,
     description: 'Moves the pointer onto the element with this ref without clicking, to draw the eye.',
     input: { ref: str('e.g. e12') },
-    run: (d, a) => d.point(ref(d, a.ref)),
+    run: async (d, a) => d.point(await target(d, a)),
+  },
+  {
+    name: 'scroll',
+    camera: true,
+    description: 'Moves the pointer onto the element with this ref and scrolls the panel it is in by the given pixels (positive scrolls down).',
+    input: { ref: str('e.g. e12'), pixels: num('e.g. 300 or -200') },
+    run: async (d, a) => {
+      await d.point(await target(d, a));
+      await d.scroll(Number(a.pixels) || 300);
+    },
   },
   {
     name: 'select_lines',
@@ -52,18 +74,69 @@ export const tools = [
     },
   },
   {
+    name: 'accept_line',
+    camera: true,
+    description: 'Accepts one changed line by clicking its status dot in the gutter: the line of `path` containing `text`.',
+    input: { path: str('file path as shown, e.g. src/tag.rs'), text: str('text on the line') },
+    run: (d, a) => d.click(line(d, a.path, a.text).locator('.toggle-mk'), { after: 500 }),
+  },
+  {
+    name: 'accept_block',
+    camera: true,
+    description: 'Accepts a whole block of changed lines by clicking the bar at its left edge: the block with the line of `path` containing `text`.',
+    input: { path: str('file path as shown'), text: str('text on a line of the block') },
+    run: (d, a) => d.click(line(d, a.path, a.text).locator('.block-bar'), { after: 500 }),
+  },
+  {
+    name: 'code',
+    camera: true,
+    description: 'Puts the pointer on a word in the code of the diff (the line of `path` containing `text`) and then: "hover" shows what the language server knows; "cmd_click" goes to the definition; "right_click" opens the menu with Go to definition, Find references and Rename symbol.',
+    input: { path: str('file path as shown'), text: str('text on the line'), word: str('the word to point at, e.g. Tag'), action: { type: 'string', enum: ['hover', 'cmd_click', 'right_click'] } },
+    run: async (d, a) => {
+      const row = line(d, a.path, a.text);
+      await row.waitFor({ state: 'visible', timeout: 20000 });
+      await row.scrollIntoViewIfNeeded();
+      const at = await row.locator('code.code').first().evaluate((code, word) => {
+        const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const i = n.textContent.search(new RegExp(`\\b${word}\\b`));
+          if (i < 0) continue;
+          const r = document.createRange();
+          r.setStart(n, i);
+          r.setEnd(n, i + word.length);
+          const b = r.getBoundingClientRect();
+          return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+        }
+        return null;
+      }, a.word);
+      if (!at) throw new Error(`no "${a.word}" on that line`);
+      await d.moveTo(at.x, at.y);
+      await d.wait(a.action === 'hover' ? 900 : 250);
+      if (a.action === 'cmd_click') {
+        await d.page.keyboard.down('Meta');
+        await d.page.mouse.click(at.x, at.y);
+        await d.page.keyboard.up('Meta');
+      } else if (a.action === 'right_click') await d.page.mouse.click(at.x, at.y, { button: 'right' });
+      await d.wait(600);
+    },
+  },
+  {
     name: 'type',
     camera: true,
     description: 'Types text, key by key, into whatever has the focus (click a text box first).',
     input: { text: str('the text') },
-    run: (d, a) => d.type(a.text, 20),
+    run: async (d, a) => d.type(a.text, (await d.page.locator('.palette').count()) ? 75 : 24),
   },
   {
     name: 'press',
     camera: true,
     description: 'Presses a key or combination, e.g. Escape, Enter, Meta+k.',
     input: { key: str('e.g. Escape') },
-    run: (d, a) => d.key(a.key, 300),
+    run: async (d, a) => {
+      // The command palette stays on screen long enough to be read before a key acts on it.
+      if (await d.page.locator('.palette').count()) await d.wait(900);
+      await d.key(a.key, /^(Meta|Control)\+k$/i.test(a.key) ? 700 : 400);
+    },
   },
   {
     name: 'pause',

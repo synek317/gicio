@@ -4,7 +4,9 @@
   import { api, inTauri } from '../api';
   import { defaultSettings, settings } from '../app-settings.svelte';
   import type { BackendForm } from '../backend-form';
+  import { openPullRequest } from '../open-pull-request';
   import { openReview } from '../open-review';
+  import { pullRequestLabel } from '../pull-request-url';
   import { loadRecent, saveRecent } from '../settings';
   import { takeStartDraft } from '../start-draft';
   import type { StartOptions } from '../start-options';
@@ -16,8 +18,11 @@
   /** Set when a review was started over: its choices come back, so only what should differ needs changing. */
   const draft = takeStartDraft();
   const recent = $state(loadRecent());
-  if (draft) recent.repo = draft.repo;
-  let options = $state<StartOptions>({ ...(draft?.options ?? settings.value.start) });
+  if (draft?.repo) recent.repo = draft.repo;
+  let options = $state<StartOptions>({ aiReview: true, ...(draft?.options ?? settings.value.start) });
+  /** Like the description, belongs to one review only. */
+  let prUrl = $state(draft?.pullRequest ?? '');
+  const isPr = $derived(options.scope === 'pr');
   /** Belongs to this one review, so unlike the options it is never remembered as a default. */
   let intent = $state(draft?.intent ?? '');
   let form = $state<BackendForm>({ ...(draft?.form ?? settings.value.defaultBackend) });
@@ -42,12 +47,16 @@
       recent.repo = '';
     }
     if (args.repo) recent.repo = args.repo;
+    if (args.pullRequest) {
+      options.scope = 'pr';
+      prUrl = args.pullRequest;
+    }
     if (args.since) {
       options.scope = 'since';
       options.base = args.since;
     }
     if (args.warning) error = args.warning;
-    if (args.repo && (args.start || (settings.value.skipStartScreen && !args.fresh))) start();
+    if ((args.repo || args.pullRequest) && (args.start || (settings.value.skipStartScreen && !args.fresh))) start();
   });
 
   async function browse() {
@@ -55,16 +64,26 @@
     if (typeof dir === 'string') recent.repo = dir;
   }
 
+  /** A pull or merge request URL pasted as the repository goes where it belongs. */
+  function repoPaste(e: ClipboardEvent) {
+    const text = e.clipboardData?.getData('text') ?? '';
+    if (!pullRequestLabel(text)) return;
+    e.preventDefault();
+    prUrl = text.trim();
+    options.scope = 'pr';
+  }
+
   async function start() {
     error = '';
     opening = true;
     try {
-      recent.recent = [recent.repo, ...recent.recent.filter((r) => r !== recent.repo)].slice(0, 8);
+      if (recent.repo) recent.recent = [recent.repo, ...recent.recent.filter((r) => r !== recent.repo)].slice(0, 8);
       saveRecent($state.snapshot(recent));
       if (remember) await settings.save({ ...settings.value, start: $state.snapshot(options), defaultBackend: $state.snapshot(form) });
       // Starting over keeps the reviewer's description until now; an emptied field means to drop it.
       if (draft?.intent && !intent.trim()) await api.setIntent(null);
-      await openReview(recent.repo, options, form, intent, fresh);
+      if (isPr) await openPullRequest(prUrl, [recent.repo, ...recent.recent].filter(Boolean), $state.snapshot(options), form, intent, fresh);
+      else await openReview(recent.repo, options, form, intent, fresh);
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -72,7 +91,8 @@
     }
   }
 
-  const canStart = $derived(!!recent.repo && !(options.scope === 'since' && !options.base) && !(options.order === 'ai' && !noAi && !stepCountReady(options.steps)) && !opening);
+  const target = $derived(isPr ? !!pullRequestLabel(prUrl) : !!recent.repo && !(options.scope === 'since' && !options.base));
+  const canStart = $derived(target && !(options.order === 'ai' && !noAi && !stepCountReady(options.steps)) && !opening);
   const name = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 </script>
 
@@ -87,7 +107,7 @@
         <span class="form-key">Repository</span>
         <div class="form-val">
           <div class="row">
-            <input bind:value={recent.repo} placeholder="/path/to/repo" spellcheck="false" aria-label="Repository" />
+            <input bind:value={recent.repo} onpaste={repoPaste} placeholder={isPr ? 'optional: a clone of the project to fetch into' : '/path/to/repo'} spellcheck="false" aria-label="Repository" />
             {#if inTauri}<button onclick={browse}>Browse…</button>{/if}
           </div>
           {#if recent.recent.length}
@@ -96,15 +116,25 @@
         </div>
       </div>
 
-      <ReviewOptions bind:options bind:form repo={recent.repo || null} idPrefix="start" />
+      <ReviewOptions bind:options bind:form bind:prUrl repo={recent.repo || null} idPrefix="start" />
 
       <div class="form-row">
         <label class="form-key" for="start-intent">Description</label>
         <div class="form-val intent-field" class:disabled={noAi}>
           <IntentField id="start-intent" bind:value={intent} disabled={noAi} />
-          <span class="muted small">{noAi ? 'Off without an AI: only the AI checks the change against the description.' : 'Optional: what the change should do. Without it, the AI goes by the commit messages.'}</span>
+          <span class="muted small">{noAi ? 'Off without an AI: only the AI checks the change against the description.' : isPr ? 'Optional: what the change should do. Without it, the AI goes by the title and description of the request (with gh or glab installed), else by the commit messages.' : 'Optional: what the change should do. Without it, the AI goes by the commit messages.'}</span>
         </div>
       </div>
+
+      {#if !noAi}
+        <div class="form-row">
+          <span class="form-key">First look</span>
+          <div class="form-val">
+            <label class="toggle"><input type="checkbox" bind:checked={options.aiReview} /> AI review of the whole change right away</label>
+            <span class="muted small">Its conclusions wait at the top of To do; its comments sit next to the code, with suggested fixes you apply in one click.</span>
+          </div>
+        </div>
+      {/if}
     </div>
 
     {#if error}<div class="error">{error}</div>{/if}
@@ -113,7 +143,7 @@
         <input type="checkbox" bind:checked={remember} /> Remember as defaults
       </label>
       <span class="spacer"></span>
-      <button class="primary big" disabled={!canStart} onclick={start}>{opening ? 'Opening…' : 'Start review'} <kbd>{isMac ? '⌘↵' : 'Ctrl+↵'}</kbd></button>
+      <button class="primary big" disabled={!canStart} onclick={start}>{opening ? (isPr ? 'Fetching…' : 'Opening…') : 'Start review'} <kbd>{isMac ? '⌘↵' : 'Ctrl+↵'}</kbd></button>
     </footer>
   </div>
 </div>

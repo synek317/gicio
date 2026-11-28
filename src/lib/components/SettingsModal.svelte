@@ -1,9 +1,11 @@
 <script lang="ts">
   import { DEFAULT_SKIP, settings, type AppSettings } from '../app-settings.svelte';
+  import { theme } from '../themes/theme.svelte';
   import ShortcutEditor from './ShortcutEditor.svelte';
+  import ThemePicker from './ThemePicker.svelte';
 
   let draft = $state<AppSettings>($state.snapshot(settings.value) as AppSettings);
-  let tab = $state<'ai' | 'prefs' | 'keys'>('ai');
+  let tab = $state<'ai' | 'prefs' | 'look' | 'keys'>('ai');
   let saving = $state(false);
 
   async function save() {
@@ -15,6 +17,12 @@
   }
 
   const close = () => (settings.open = false);
+
+  // The theme being picked shows right away; Cancel (closing) goes back to the saved one.
+  $effect(() => {
+    theme.preview = draft.prefs.theme;
+    return () => (theme.preview = null);
+  });
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && !settings.capturing && close()} />
@@ -28,6 +36,7 @@
       <nav class="seg">
         <button class:active={tab === 'ai'} onclick={() => (tab = 'ai')}>AI</button>
         <button class:active={tab === 'prefs'} onclick={() => (tab = 'prefs')}>Preferences</button>
+        <button class:active={tab === 'look'} onclick={() => (tab = 'look')}>Appearance</button>
         <button class:active={tab === 'keys'} onclick={() => (tab = 'keys')}>Shortcuts</button>
       </nav>
     </header>
@@ -73,6 +82,10 @@
             <input type="number" min="100" max="3000" step="50" bind:value={draft.prefs.hoverDelayMs} />
           </label>
         </div>
+      {:else if tab === 'look'}
+        <h3>Theme</h3>
+        <p class="muted small">Colours of the whole app, the code in the diff and the editors included. Also in the command palette (⌘K, “Theme”).</p>
+        <ThemePicker bind:value={draft.prefs.theme} />
       {:else}
         <ShortcutEditor bind:keys={draft.keybindings} />
       {/if}

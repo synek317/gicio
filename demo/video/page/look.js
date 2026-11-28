@@ -17,6 +17,8 @@
       const [path, side, no] = line.split('|');
       return ` on ${path}:${side === 'old' ? '-' : '+'}${no}`;
     }
+    const file = el.closest('.file-block')?.dataset.path;
+    if (file) return ` for file ${file}${el.closest('.file-head') ? ' (file header)' : ''}`;
     const area = el.closest('.sidebar') ? 'steps' : el.closest('.threads') ? 'right panel' : el.closest('.picker-pop') ? 'picker' : el.closest('.sel-pop') ? 'selection box' : el.closest('.statusbar') ? 'status bar' : el.closest('.topbar') ? 'top bar' : el.closest('.main, .start') ? 'main' : '';
     return area ? ` in ${area}` : '';
   }
@@ -39,7 +41,8 @@
     const out = [];
     let n = 0;
     for (const el of document.querySelectorAll(ACTIONABLE)) {
-      if (!visible(el)) continue;
+      // The bar beside every changed line, one per line, would drown the rest: accept_block covers it.
+      if (!visible(el) || el.classList.contains('block-bar')) continue;
       const ref = `e${++n}`;
       el.setAttribute('data-demo-ref', ref);
       const r = el.getBoundingClientRect();
@@ -48,6 +51,28 @@
     }
     const caption = clean(document.getElementById('demo-caption')?.textContent);
     return [`Caption on screen: ${caption || '(none)'}`, ...out].join('\n');
+  };
+
+  // A recorded take names elements by what they are, not by ref (refs change with every look):
+  // their label without the value or state, where they are, and which of the same ones it is.
+  const candidates = () => [...document.querySelectorAll(ACTIONABLE)].filter((el) => visible(el) && !el.classList.contains('block-bar'));
+  const key = (el) => `${label(el).replace(/ = ".*"$/, '').replace(/ \((?:active|disabled|chosen|on|off)(?:, \w+)*\)/g, '')}${where(el)}`;
+
+  /** How to find the element with this ref again, in a later run. */
+  window.__demoDescribe = (ref) => {
+    const el = document.querySelector(`[data-demo-ref="${ref}"]`);
+    if (!el) return null;
+    const k = key(el);
+    return { key: k, nth: candidates().filter((c) => key(c) === k).indexOf(el) };
+  };
+
+  /** Marks the element a description names with a fresh ref and returns that ref, or null. */
+  window.__demoFind = (desc) => {
+    const el = candidates().filter((c) => key(c) === desc.key)[desc.nth ?? 0];
+    if (!el) return null;
+    const ref = `found${Date.now()}`;
+    el.setAttribute('data-demo-ref', ref);
+    return ref;
   };
 
   /** The text of one panel: `steps`, `main`, `right` or `status`. */

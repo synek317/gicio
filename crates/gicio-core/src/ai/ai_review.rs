@@ -24,12 +24,18 @@ pub fn build_ai_review_prompt(s: &Session, scope: &[HunkRef], focus: Option<&str
     out.push_str(
         "\nReport only real problems, most important first: bugs, unhandled edge cases, swallowed or wrong error handling, \
          race conditions, security issues, dead or duplicated code, APIs that don't exist or are misused, needless \
-         complexity, changes unrelated to the purpose, tests that don't test anything. No style nitpicks a formatter \
-         would fix, no praise. If there is nothing worth reporting, return an empty list.\n\
-         Respond with ONLY a JSON object (titles and details in the reviewer's language, details at most 3 sentences):\n\
-         {\"findings\":[{\"path\":\"src/a.rs\",\"line\":12,\"endLine\":14,\"side\":\"new\",\"severity\":\"error|warning|info\",\
-         \"title\":\"…\",\"detail\":\"…\"}]}\n\
-         `line`/`endLine` are new-file line numbers (old-file numbers with \"side\":\"old\" for removed code).\n",
+         complexity, changes unrelated to the purpose, tests that don't test anything. A clear, worthwhile improvement \
+         may be reported as \"info\". No style nitpicks a formatter would fix, no praise. If there is nothing worth \
+         reporting, return an empty list.\n\
+         Respond with ONLY a JSON object (all text in the reviewer's language, details at most 3 sentences):\n\
+         {\"conclusions\":\"…\",\"findings\":[{\"path\":\"src/a.rs\",\"line\":12,\"endLine\":14,\"side\":\"new\",\
+         \"severity\":\"error|warning|info\",\"title\":\"…\",\"detail\":\"…\",\"suggestion\":\"…\"}]}\n\
+         `conclusions`: your overall verdict in at most 5 short markdown bullet points: is the change ready, the main \
+         risks, what the reviewer should look at first.\n\
+         `line`/`endLine` are new-file line numbers (old-file numbers with \"side\":\"old\" for removed code).\n\
+         `suggestion` (optional, only with \"side\":\"new\"): the exact code that should replace lines `line`..`endLine`, \
+         complete and with the file's indentation, so the reviewer can apply it with one click; an empty string deletes \
+         those lines. Give it only when the fix stays within those lines and you are sure of it; leave it out otherwise.\n",
     );
     out
 }
@@ -47,15 +53,25 @@ pub struct RawFinding {
     pub title: String,
     #[serde(default)]
     pub detail: String,
+    /// Replacement for new-file lines `line..=end_line`.
+    #[serde(default)]
+    pub suggestion: Option<String>,
 }
 
+/// What the AI reviewer answered: its overall verdict and what it found.
 #[derive(Deserialize)]
-struct Findings {
-    findings: Vec<RawFinding>,
+pub struct RawAiReview {
+    #[serde(default)]
+    pub conclusions: String,
+    pub findings: Vec<RawFinding>,
+}
+
+pub fn parse_ai_review(answer: &str) -> Option<RawAiReview> {
+    serde_json::from_value(extract_object_with_key(answer, "findings")?).ok()
 }
 
 pub fn parse_findings(answer: &str) -> Option<Vec<RawFinding>> {
-    serde_json::from_value::<Findings>(extract_object_with_key(answer, "findings")?).ok().map(|f| f.findings)
+    parse_ai_review(answer).map(|r| r.findings)
 }
 
 /// Prompt for fixing a set of findings in the working tree.
@@ -72,4 +88,22 @@ pub fn build_fix_prompt(s: &Session, findings: &[crate::review::Finding], extra:
          wrong, leave the code alone and say so. Finish with a short list: one line per finding, what you did.\n",
     );
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_conclusions_and_the_suggested_code() {
+        let r = parse_ai_review(r#"Done. {"conclusions":"- Ready","findings":[{"path":"a.rs","line":2,"title":"t","suggestion":"fn b() {}"}]}"#).unwrap();
+        assert_eq!(r.conclusions, "- Ready");
+        assert_eq!(r.findings[0].suggestion.as_deref(), Some("fn b() {}"));
+    }
+
+    #[test]
+    fn an_answer_without_conclusions_or_suggestions_still_counts() {
+        let r = parse_ai_review(r#"{"findings":[{"path":"a.rs","line":2,"title":"t"}]}"#).unwrap();
+        assert_eq!((r.conclusions.as_str(), r.findings[0].suggestion.is_none()), ("", true));
+    }
 }

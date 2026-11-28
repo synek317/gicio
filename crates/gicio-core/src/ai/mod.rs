@@ -28,7 +28,7 @@ mod run;
 mod step_count;
 mod step_wish;
 
-pub use ai_review::{build_ai_review_prompt, build_fix_prompt, parse_findings, RawFinding};
+pub use ai_review::{build_ai_review_prompt, build_fix_prompt, parse_ai_review, parse_findings, RawAiReview, RawFinding};
 pub use ask_prompt::build_ask_prompt;
 pub use commit_prompt::build_commit_prompt;
 pub use review_prompt::{build_review_prompt, parse_review_replies, Reply};

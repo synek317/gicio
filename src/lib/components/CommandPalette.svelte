@@ -6,6 +6,7 @@
   import { prettyCombo } from '../keymap';
   import { MOUSE_HELP } from '../mouse-help';
   import { palette } from '../palette.svelte';
+  import { theme } from '../themes/theme.svelte';
 
   /** Every command in one searchable list (⌘K / ⌘⇧P); as help (? / F1), only the keyboard shortcuts and
    *  what the mouse does. */
@@ -31,6 +32,11 @@
   $effect(() => {
     input?.focus();
   });
+  // Theme entries show their theme while selected; leaving the palette restores the saved one.
+  $effect(() => {
+    theme.preview = shown[index]?.theme ?? null;
+  });
+  $effect(() => () => (theme.preview = null));
 
   function close() {
     palette.open = false;
@@ -39,6 +45,8 @@
 
   function choose(c: Command | undefined) {
     if (!c) return;
+    // A theme is saved before the palette's preview ends, so the old theme never flashes back.
+    if (c.theme) return void (c.run(), close());
     close();
     // Let the palette go away first, so what the command opens gets the focus.
     tick().then(c.run);

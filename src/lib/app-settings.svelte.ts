@@ -5,6 +5,7 @@ import { systemLanguage } from './languages';
 import { defaultPanelPrefs, type PanelPrefs } from './panel-prefs';
 import { defaultStartOptions, type StartOptions } from './start-options';
 import { upgradeStepCount } from './step-count';
+import { parseThemeChoice, type ThemeChoice } from './themes/catalog';
 
 export interface Prefs {
   layout: 'split' | 'unified';
@@ -23,6 +24,8 @@ export interface Prefs {
   autoChecks: boolean;
   /** Width and visibility of the side panels. */
   panels: PanelPrefs;
+  /** Colour theme of the whole app, code included. */
+  theme: ThemeChoice;
 }
 
 export interface AppSettings {
@@ -55,7 +58,7 @@ export function defaultSettings(): AppSettings {
     skipPatterns: [...DEFAULT_SKIP],
     start: defaultStartOptions(),
     skipStartScreen: false,
-    prefs: { layout: 'split', autoAdvance: true, notesExpanded: false, confirmStartOver: true, hoverDelayMs: 450, blankLines: 'ask', renameAccepted: 'ask', offerLspInstall: true, autoChecks: true, panels: defaultPanelPrefs() },
+    prefs: { layout: 'split', autoAdvance: true, notesExpanded: false, confirmStartOver: true, hoverDelayMs: 450, blankLines: 'ask', renameAccepted: 'ask', offerLspInstall: true, autoChecks: true, panels: defaultPanelPrefs(), theme: 'system' },
     keybindings: defaultKeybindings(),
   };
 }
@@ -88,7 +91,7 @@ function merge(raw: Partial<AppSettings> | null): AppSettings {
     aiInstructions: raw.aiInstructions ?? '',
     skipLowValue: raw.skipLowValue ?? true,
     skipPatterns: raw.skipPatterns ?? [...DEFAULT_SKIP],
-    prefs: { ...d.prefs, ...raw.prefs },
+    prefs: { ...d.prefs, ...raw.prefs, theme: parseThemeChoice(raw.prefs?.theme) },
     keybindings: mergeKeybindings(d.keybindings, raw.keybindings),
   };
 }
@@ -96,6 +99,8 @@ function merge(raw: Partial<AppSettings> | null): AppSettings {
 /** App-wide settings (settings window); stored by the backend next to the app config. */
 class SettingsState {
   value = $state<AppSettings>(defaultSettings());
+  /** False until `load` finishes: until then `value` holds only the defaults. */
+  loaded = $state(false);
   open = $state(false);
   /** True while the shortcut editor waits for a key. */
   capturing = $state(false);
@@ -107,6 +112,7 @@ class SettingsState {
     } catch {
       this.value = defaultSettings();
     }
+    this.loaded = true;
   }
 
   async save(next: AppSettings) {

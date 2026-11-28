@@ -113,8 +113,8 @@ pub fn ai_review(app: AppHandle, state: State<'_, AppState>, scope: ReviewScope,
         let res = run_ai_job(&app, JobKind::AiReview, &title, &backend, &repo, &prompt, AccessMode::ReadOnly).await;
         let state = app.state::<AppState>();
         let Ok(mut s) = state.session() else { return };
-        let note = match res.as_deref().map(ai::parse_findings) {
-            Ok(Some(raw)) => format!("{title}: {} finding(s).", s.add_ai_findings(raw, &paths)),
+        let note = match res.as_deref().map(ai::parse_ai_review) {
+            Ok(Some(review)) => format!("{title}: {} finding(s).", s.apply_ai_review(&title, review, &paths)),
             Ok(None) => format!("{title}: the AI did not return findings in the expected format."),
             Err(e) => format!("{title} failed: {e}"),
         };
@@ -128,6 +128,14 @@ pub fn ai_review(app: AppHandle, state: State<'_, AppState>, scope: ReviewScope,
 pub fn set_findings_status(app: AppHandle, state: State<'_, AppState>, ids: Vec<FindingId>, status: FindingStatus) -> Result<Snapshot, String> {
     let mut s = state.session()?;
     s.set_finding_status(&ids, status);
+    Ok(publish(&app, &s))
+}
+
+/// Applies the code the AI suggested for a finding; the reviewer chose it, so it counts as accepted.
+#[tauri::command]
+pub fn apply_suggestion(app: AppHandle, state: State<'_, AppState>, id: FindingId, after: Option<ChunkId>) -> Result<Snapshot, String> {
+    let mut s = state.session()?;
+    s.apply_suggestion(&id, after).map_err(|e| format!("{e:#}"))?;
     Ok(publish(&app, &s))
 }
 

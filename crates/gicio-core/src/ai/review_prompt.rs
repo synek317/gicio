@@ -25,10 +25,11 @@ pub fn build_review_prompt(s: &Session, threads: &[ThreadId], extra: &ExtraInstr
             out.push_str("(Answer only: do not edit any file for this comment.)\n");
         }
         for m in &t.messages {
-            let who = match m.author {
-                Author::Human => "Reviewer",
-                Author::Ai { .. } => "You (earlier)",
-                Author::System => "[system]",
+            let who = match &m.author {
+                Author::Human => "Reviewer".to_string(),
+                Author::Ai { .. } => "You (earlier)".to_string(),
+                Author::System => "[system]".to_string(),
+                Author::Remote { login } => format!("@{login} (on the pull request)"),
             };
             out.push_str(&format!("{who}: {}\n", m.body));
         }

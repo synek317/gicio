@@ -56,6 +56,7 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
         undo = [];
       }
       if (args.intent) s.intent = { text: args.intent, source: 'reviewer' };
+      if (args.pullRequest) s.pullRequest = args.pullRequest;
       s.backend = args.backend;
       // `?empty` simulates a repository without changes.
       return new URLSearchParams(location.search).has('empty') ? { ...bump(), files: [], chunks: [] } : bump();
@@ -88,6 +89,8 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
     }
     case 'list_refs':
       return ['main', 'HEAD~1'];
+    case 'prepare_pull_request':
+      return { repo: s.repo, base: 'refs/worktree/gicio-base', info: { url: args.url, title: 'Add warehouse transfers' }, description: 'Add warehouse transfers\n\nMoves stock between warehouses.', warning: null };
     case 'file_texts':
       return fx.texts[args.path];
     case 'set_marks': {
@@ -106,6 +109,20 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
     case 'undo':
       s.marks = undo.pop() ?? s.marks;
       return bump();
+    case 'sync_pull_request_comments': {
+      if (s.threads.some((t) => t.remote)) return { added: 0, snapshot: bump() };
+      const f = s.files[0];
+      const line = f.hunks[0]?.lines.find((l) => l.newNo)?.newNo ?? 1;
+      s.threads.push({ id: 't-remote', chunk: null, anchor: { path: f.path, side: 'new', start: line, end: line, excerpt: '' }, status: 'open', allowEdits: true, busy: false, remote: { kind: 'gitHubReview', root: 501 },
+        messages: [{ author: { kind: 'remote', login: 'octocat' }, kind: 'text', body: 'Why is this needed?', at: Date.now() / 1000, remote: 501 }] });
+      return { added: 1, snapshot: bump() };
+    }
+    case 'post_to_pull_request': {
+      const t = s.threads.find((t) => t.id === args.thread)!;
+      t.messages[args.message].remote = 900 + args.message;
+      t.remote ??= { kind: 'gitHubReview', root: 900 + args.message };
+      return bump();
+    }
     case 'create_thread': {
       const id = `t${s.threads.length + 100}`;
       s.threads.push({ id, chunk: args.chunk, anchor: args.anchor ? { ...args.anchor, excerpt: '' } : null, status: 'open', allowEdits: args.allowEdits, messages: [], busy: false });
@@ -169,6 +186,11 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
     case 'export_review':
       return '# Review (mock)';
     case 'ai_review':
+      mockAiReview(s);
+      return null;
+    case 'apply_suggestion':
+      s.findings = s.findings.map((f) => (f.id === args.id ? { ...f, status: 'fixed' } : f));
+      return bump();
     case 'run_tool':
       return null;
     case 'set_findings_status':
@@ -235,6 +257,16 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
     default:
       throw new Error(`mock: ${cmd} not supported`);
   }
+}
+
+/** Pretends the AI reviewed the whole change: a verdict and a finding with code to apply. The real one
+ *  arrives later; here it shows after the next reload (r). */
+function mockAiReview(s: Snapshot) {
+  const f = s.files.find((f) => f.hunks.some((h) => h.lines.some((l) => l.kind === 'added')));
+  const l = f?.hunks.flatMap((h) => h.lines).find((l) => l.kind === 'added' && l.newNo != null);
+  s.findings = s.findings.filter((x) => x.source !== 'ai');
+  if (f && l) s.findings.push({ id: 'f800', source: 'ai', severity: 'warning', path: f.path, side: 'new', line: l.newNo!, endLine: l.newNo!, title: 'Imports more than it uses', detail: 'Only part of this import is used below.', status: 'open', code: l.text, suggestion: l.text.replace(/\s*$/, ' // trimmed') });
+  s.aiConclusions = { title: 'AI review of the whole change', text: '- Mostly ready; the logic is sound.\n- One import to clean up.\n- Look at the error handling in the timer first.', findings: f && l ? 1 : 0 };
 }
 
 /** Pretends the AI compared the change with the task, pointing at real lines of the fixture. */

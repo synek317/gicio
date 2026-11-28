@@ -3,7 +3,8 @@ import type { FileSplit, Snapshot, StepCount } from './types';
 
 /** Everything the start screen asks besides the repository and the AI. */
 export interface StartOptions {
-  scope: 'uncommitted' | 'since';
+  /** `pr`: a pull or merge request given by its URL (asked for on the start screen only). */
+  scope: 'uncommitted' | 'since' | 'pr';
   base: string;
   stage: 'memory' | 'index';
   order: 'ai' | 'files';
@@ -13,6 +14,9 @@ export interface StartOptions {
   split: FileSplit;
   /** Leave out changes that only touch whitespace. Missing in defaults saved before it existed. */
   ignoreWhitespace?: boolean;
+  /** Let the AI review the whole change as soon as the review opens. Only the start screen sets it
+   *  (on unless turned off), so changing the settings of an open review never starts one. */
+  aiReview?: boolean;
 }
 
 export const defaultStartOptions = (): StartOptions => ({ scope: 'uncommitted', base: 'main', stage: 'memory', order: 'ai', steps: DEFAULT_STEP_COUNT, split: 'file', ignoreWhitespace: false });

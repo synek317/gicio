@@ -1,0 +1,516 @@
+{
+  "clip": "review",
+  "project": "shelf",
+  "recordedWith": "codex, effort medium",
+  "recordedAt": "2026-11-27T22:15:52.619Z",
+  "steps": [
+    {
+      "tool": "caption",
+      "args": {
+        "text": "Pick the AI, the model and the effort"
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"Claude Code · default model · default reasoning▾\" in main",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "option \"opus\" in picker",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "option \"high\" in picker",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "press",
+      "args": {
+        "key": "Escape"
+      }
+    },
+    {
+      "tool": "caption",
+      "args": {
+        "text": "The AI plans the review",
+        "detail": "steps grouped by feature, streamed in as it plans"
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"Start review ⌘↵\" in main",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "point",
+      "args": {
+        "target": {
+          "key": "step \"○ 1. src/bookmark.rs 49 lines\" in steps",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "wait_for",
+      "args": {
+        "text": "AI is planning the review order",
+        "gone": true
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "step \"○ 1.2. Bookmarks carry tags, in a fourth column of the file 97 lines· ? 2\" in steps",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "caption",
+      "args": {
+        "text": "Go to a definition…"
+      }
+    },
+    {
+      "tool": "code",
+      "args": {
+        "action": "cmd_click",
+        "path": "src/bookmark.rs",
+        "text": "use crate::tag::Tag;",
+        "word": "Tag"
+      }
+    },
+    {
+      "tool": "pause",
+      "args": {
+        "seconds": 1
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"←\" in top bar",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "caption",
+      "args": {
+        "text": "…or find every use"
+      }
+    },
+    {
+      "tool": "code",
+      "args": {
+        "action": "right_click",
+        "path": "src/bookmark.rs",
+        "text": "pub tags: Vec<Tag>,",
+        "word": "Tag"
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"Find references\"",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "pause",
+      "args": {
+        "seconds": 1.5
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"←\" in top bar",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "caption",
+      "args": {
+        "text": "Accept a single line…"
+      }
+    },
+    {
+      "tool": "accept_line",
+      "args": {
+        "path": "src/bookmark.rs",
+        "text": "pub tags: Vec<Tag>,"
+      }
+    },
+    {
+      "tool": "caption",
+      "args": {
+        "text": "…a block…"
+      }
+    },
+    {
+      "tool": "accept_block",
+      "args": {
+        "path": "src/bookmark.rs",
+        "text": "pub fn matches(&self, query: &str) -> bool {"
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"○ M src/line.rs\" in steps",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "caption",
+      "args": {
+        "text": "…a whole file…"
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"✓ Accept file\" for file src/line.rs (file header)",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "caption",
+      "args": {
+        "text": "…or the rest of the step"
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"Accept step\" in steps",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "pause",
+      "args": {
+        "seconds": 1
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "step \"○ 3. Tag list with counts 42 lines· ? 1\" in steps",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "caption",
+      "args": {
+        "text": "Rename across the project",
+        "detail": "the language server does it, in every file"
+      }
+    },
+    {
+      "tool": "code",
+      "args": {
+        "action": "right_click",
+        "path": "src/tags_report.rs",
+        "text": "pub fn tag_counts",
+        "word": "tag_counts"
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"Rename symbol… F2\"",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "type",
+      "args": {
+        "text": "count_tags"
+      }
+    },
+    {
+      "tool": "press",
+      "args": {
+        "key": "Enter"
+      }
+    },
+    {
+      "tool": "pause",
+      "args": {
+        "seconds": 1
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "step \"○ 5. `shelf stats` summary 26 lines\" in steps",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "caption",
+      "args": {
+        "text": "Every command is a keystroke away",
+        "detail": "⌘K → cargo fmt"
+      }
+    },
+    {
+      "tool": "press",
+      "args": {
+        "key": "Meta+k"
+      }
+    },
+    {
+      "tool": "type",
+      "args": {
+        "text": "cargo fmt"
+      }
+    },
+    {
+      "tool": "press",
+      "args": {
+        "key": "Enter"
+      }
+    },
+    {
+      "tool": "pause",
+      "args": {
+        "seconds": 2
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "step \"○ 2.1. Matching and ranking search results 71 lines· ? 1\" in steps",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "caption",
+      "args": {
+        "text": "Ask about any lines"
+      }
+    },
+    {
+      "tool": "select_lines",
+      "args": {
+        "path": "src/search.rs",
+        "from": "if results.len() > MAX_RESULTS",
+        "to": "results.drain("
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "text box \"Ask about these lines… (c)\" in selection box",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "type",
+      "args": {
+        "text": "How many results does this keep when there are 25 matches?"
+      }
+    },
+    {
+      "tool": "pause",
+      "args": {
+        "seconds": 1.4
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"Start conversation ⌘↵\" in selection box",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "caption",
+      "args": {
+        "text": "The answer comes next to the code",
+        "detail": "“AI may edit code”: it fixes what it finds"
+      }
+    },
+    {
+      "tool": "wait_for",
+      "args": {
+        "text": "Show changes"
+      }
+    },
+    {
+      "tool": "pause",
+      "args": {
+        "seconds": 1.5
+      }
+    },
+    {
+      "tool": "caption",
+      "args": {
+        "text": "Only what the AI changed, to keep or undo"
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"Show changes\" in right panel",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "pause",
+      "args": {
+        "seconds": 1
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"✓ Accept\" in main",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "pause",
+      "args": {
+        "seconds": 1.7
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "step \"◐ 2.1. Matching and ranking search results 77 lines· 💬 1· ? 1\" in steps",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "caption",
+      "args": {
+        "text": "Hand work to the AI"
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "text box \"Question, doubt or change request… (⌘↵ asks the AI)\" in right panel",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "type",
+      "args": {
+        "text": "Make the search ignore case, as the description asks."
+      }
+    },
+    {
+      "tool": "pause",
+      "args": {
+        "seconds": 2
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"Start conversation ⌘↵\" in right panel",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "wait_for",
+      "args": {
+        "text": "claude is working (may edit code)",
+        "gone": true
+      }
+    },
+    {
+      "tool": "pause",
+      "args": {
+        "seconds": 1.5
+      }
+    },
+    {
+      "tool": "caption",
+      "args": {
+        "text": "Hide everything to focus on the code"
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"Hide the left panel (b)\" in top bar",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"Hide the right panel (⇧B)\" in top bar",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "pause",
+      "args": {
+        "seconds": 2.5
+      }
+    }
+  ]
+}

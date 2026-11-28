@@ -30,14 +30,17 @@ export class Director {
       return;
     }
     const dist = Math.hypot(x - this.x, y - this.y);
-    const ms = Math.min(800, 220 + dist * 0.45);
-    const steps = Math.max(2, Math.round(ms / 16));
+    const ms = Math.min(850, 260 + dist * 0.45);
+    // The drawn pointer glides in the page (overlay.js); the real one follows in a few steps, so
+    // hover effects and drags along the way still happen.
+    const glide = this.page.evaluate(([gx, gy, gms]) => window.__demoGlide(gx, gy, gms), [x, y, ms]);
     const [x0, y0] = [this.x, this.y];
-    for (let i = 1; i <= steps; i++) {
-      const t = ease(i / steps);
+    for (let i = 1; i <= 4; i++) {
+      await sleep(ms / 4);
+      const t = ease(i / 4);
       await this.page.mouse.move(x0 + (x - x0) * t, y0 + (y - y0) * t);
-      await sleep(16);
     }
+    await glide;
     [this.x, this.y] = [x, y];
   }
 
@@ -45,17 +48,25 @@ export class Director {
   async point(target, at = { x: 0.5, y: 0.5 }) {
     await target.waitFor({ state: 'visible', timeout: 20000 });
     await target.scrollIntoViewIfNeeded();
-    const box = await target.boundingBox();
+    let box = await target.boundingBox();
     if (!box) throw new Error(`not on screen: ${target}`);
+    // A pop-up message over the target would take the click: close the messages first.
+    const covered = await this.page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.notice-popups'), [box.x + box.width * at.x, box.y + box.height * at.y]);
+    if (covered) {
+      await this.clearNotices();
+      await sleep(250);
+      box = (await target.boundingBox()) ?? box;
+    }
     await this.moveTo(box.x + box.width * at.x, box.y + box.height * at.y);
     return box;
   }
 
   async click(target, { at, after = 400 } = {}) {
     await this.point(target, at);
-    await this.wait(120);
+    // A short rest on the target before and after the press reads as a deliberate click.
+    await this.wait(220);
     await this.page.mouse.down();
-    await this.wait(60);
+    await this.wait(110);
     await this.page.mouse.up();
     await this.wait(after);
   }

@@ -90,6 +90,22 @@ window.__demoScript = {
         ],
       },
     },
+    {
+      when: 'ignore case',
+      log: ['💭 thinking…', '🔧 Read src/bookmark.rs', '🔧 Grep fn matches', '🔧 Edit src/bookmark.rs', '🔧 Bash cargo test', '💬 Search ignores case now…'],
+      answer:
+        'Done: `Bookmark::matches` lowercases the query and compares it with the lowercased title and address, and a tag now matches when it contains the query, so `shelf search Rust` finds bookmarks tagged `rust`.',
+      edit: {
+        title: 'Search ignores case',
+        path: 'src/bookmark.rs',
+        replace: [
+          [
+            '        self.title.as_str().contains(query)\n            || self.url.as_str().contains(query)\n            || self.tags.iter().any(|t| t.as_str() == query)\n',
+            '        let query = query.to_lowercase();\n        self.title.as_str().to_lowercase().contains(&query)\n            || self.url.as_str().to_lowercase().contains(&query)\n            || self.tags.iter().any(|t| t.as_str().contains(&query))\n',
+          ],
+        ],
+      },
+    },
   ],
   fallbackAnswer: { log: ['💭 thinking…', '🔧 Read src/main.rs'], answer: 'Looks fine to me: nothing in the change contradicts it.' },
 
@@ -149,6 +165,59 @@ window.__demoScript = {
   },
 
   tools: {
+    /** `cargo fmt` reformats stats.rs, which the agent left unformatted. */
+    fmt: {
+      title: 'cargo fmt',
+      log: ['$ cargo fmt', 'Formatted src/stats.rs'],
+      message: 'cargo fmt: src/stats.rs formatted, as a change to keep or undo',
+      edit: {
+        title: 'cargo fmt',
+        path: 'src/stats.rs',
+        text: `use crate::bookmark::Bookmark;
+use std::collections::{HashMap, HashSet};
+use std::fmt;
+
+/// A summary of the whole collection, printed by \`shelf stats\`.
+pub struct Stats {
+    pub bookmarks: usize,
+    pub tags: usize,
+    pub top_hosts: Vec<(String, usize)>,
+}
+
+impl Stats {
+    pub fn of(bookmarks: &[Bookmark]) -> Self {
+        let mut hosts: HashMap<String, usize> = HashMap::new();
+        for b in bookmarks {
+            *hosts.entry(b.url.host().to_string()).or_default() += 1;
+        }
+        let mut top_hosts: Vec<(String, usize)> = hosts.into_iter().collect();
+        top_hosts.sort_by(|a, b| b.1.cmp(&a.1));
+        top_hosts.truncate(5);
+        let tags = bookmarks
+            .iter()
+            .flat_map(|b| b.tags.iter())
+            .collect::<HashSet<_>>()
+            .len();
+        Stats {
+            bookmarks: bookmarks.len(),
+            tags,
+            top_hosts,
+        }
+    }
+}
+
+impl fmt::Display for Stats {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(f, "{} bookmarks, {} tags", self.bookmarks, self.tags)?;
+        for (host, n) in &self.top_hosts {
+            writeln!(f, "  {n:>4}  {host}")?;
+        }
+        Ok(())
+    }
+}
+`,
+      },
+    },
     clippy: {
       title: 'cargo clippy',
       source: 'clippy',

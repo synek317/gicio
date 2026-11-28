@@ -7,6 +7,7 @@
   const s = () => fx().snapshot;
   /** change id → { path, before, after } */
   const edits = new Map();
+  let revision = 0;
 
   /** 1-based line of the new text of `path` containing `at`, or null. */
   function lineAt(path, at) {
@@ -43,12 +44,16 @@
     const before = texts.new;
     const ids = file.hunks.map((h) => h.id);
     texts.new = text;
-    file.hunks = D.hunks(path, file.status === 'added' ? '' : texts.old, text, (i) => ids[i] ?? `${ids[0]}x${i}`);
-    // Steps refer to hunks by id: keep each where it was; hunks that are new join the file's first step.
-    const refs = new Map(file.hunks.map((h) => [h.id, { id: h.id, path, oldStart: h.oldStart, oldLen: h.oldLen, part: null }]));
+    // New ids, as gicio-core gives hunks whose content changed (the UI reloads a file's texts by them).
+    const rev = ++revision;
+    file.hunks = D.hunks(path, file.status === 'added' ? '' : texts.old, text, (i) => `${(ids[i] ?? ids[0]).split('~')[0]}~${rev}${i < ids.length ? '' : `x${i}`}`);
+    // Steps refer to hunks by id: each new hunk takes the place of the old one at its position;
+    // hunks that are new join the file's first step.
+    const ref = (h) => ({ id: h.id, path, oldStart: h.oldStart, oldLen: h.oldLen, part: null });
+    const next = new Map(ids.map((id, i) => [id, file.hunks[i]]));
     const home = s().chunks.find((c) => c.hunks.some((r) => r.id === ids[0]));
-    for (const c of s().chunks) c.hunks = c.hunks.flatMap((r) => (r.path !== path ? [r] : refs.has(r.id) ? [refs.get(r.id)] : []));
-    for (const [id, ref] of refs) if (!s().chunks.some((c) => c.hunks.some((r) => r.id === id))) home?.hunks.push(ref);
+    for (const c of s().chunks) c.hunks = c.hunks.flatMap((r) => (r.path !== path ? [r] : next.get(r.id) ? [ref(next.get(r.id))] : []));
+    for (const h of file.hunks.slice(ids.length)) home?.hunks.push(ref(h));
     remap(path, before, text);
     return before;
   }
@@ -56,7 +61,8 @@
   /** Applies a scripted edit for `thread` and records it as a pending AI change; returns its id. */
   function apply(edit, thread, by) {
     const before = fx().texts[edit.path].new;
-    const after = edit.replace.reduce((text, [from, to]) => {
+    // `text`: the whole new file (a formatter); `replace`: pieces to swap.
+    const after = edit.text ?? edit.replace.reduce((text, [from, to]) => {
       if (!text.includes(from)) throw new Error(`demo script: ${edit.path} has no ${JSON.stringify(from.slice(0, 40))}`);
       return text.replace(from, to);
     }, before);
@@ -85,5 +91,10 @@
     rewrite(e.path, e.before);
   }
 
-  window.__demoEdits = { lineAt, apply, diff, written, revert };
+  /** The lines of `after` that are new compared with `before`, as line keys of `path`. */
+  function added(path, before, after) {
+    return D.lineOps(before, after).filter((o) => o.kind === 'added').map((o) => ({ path, side: 'new', line: o.newNo }));
+  }
+
+  window.__demoEdits = { lineAt, apply, diff, written, revert, rewrite, added };
 })();

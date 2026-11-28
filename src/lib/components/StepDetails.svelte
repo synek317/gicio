@@ -13,12 +13,12 @@
   const pending = $derived(app.chunkProgress(chunk).pending);
 </script>
 
-{#if summary || pending}
+{#if summary || pending || app.aiOn}
   <div class="step-details">
     {#if summary}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div class="step-summary md small" class:expanded onclick={() => (expanded = !expanded)} title={expanded ? 'Fold' : 'Show all'}>{@html renderMarkdown(summary)}</div>
     {/if}
-    {#if pending}<div class="row step-actions"><StepActions {pending} small /></div>{/if}
+    {#if pending || app.aiOn}<div class="row step-actions"><StepActions chunkId={chunk.id} {pending} small /></div>{/if}
   </div>
 {/if}

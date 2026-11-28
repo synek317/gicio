@@ -9,11 +9,13 @@
   import ReviewApp from '$lib/components/ReviewApp.svelte';
   import StartScreen from '$lib/components/StartScreen.svelte';
   import { settings } from '$lib/app-settings.svelte';
+  import { applyTheme } from '$lib/themes/theme.svelte';
 
   let ready = $state(false);
   settings.load().then(() => (ready = true));
 
   onMount(() => {
+    const offTheme = applyTheme();
     const off = onSession((s) => app.snap && app.applySnapshot(s));
     const stop = pollLspStatus();
     const offPathLinks = handlePathLinks();
@@ -24,6 +26,7 @@
       app.toast(`Changed on disk: ${list}. The diff is updated; new code is in a step at the end.`, 'info', 6000);
     });
     return () => {
+      offTheme();
       off();
       offJobs();
       offDisk();

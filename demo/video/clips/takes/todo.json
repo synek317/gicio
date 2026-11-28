@@ -1,0 +1,192 @@
+{
+  "clip": "todo",
+  "project": "warehouse",
+  "recordedWith": "codex, effort medium",
+  "recordedAt": "2026-11-27T22:19:05.081Z",
+  "steps": [
+    {
+      "tool": "caption",
+      "args": {
+        "text": "dotnet build runs by itself",
+        "detail": "its warnings show next to the code"
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "finding (!) \"!\" on src/Warehouse/Orders/DiscountPolicy.cs:+21",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "pause",
+      "args": {
+        "seconds": 1.5
+      }
+    },
+    {
+      "tool": "caption",
+      "args": {
+        "text": "Does the change do what was asked?"
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"Description\" in right panel",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"Check the change against the description\" in right panel",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "wait_for",
+      "args": {
+        "text": "partly"
+      }
+    },
+    {
+      "tool": "caption",
+      "args": {
+        "text": "Done, partly done, missing",
+        "detail": "coupons.csv is never read, the inventory is not thread-safe"
+      }
+    },
+    {
+      "tool": "pause",
+      "args": {
+        "seconds": 2.5
+      }
+    },
+    {
+      "tool": "scroll",
+      "args": {
+        "pixels": 235,
+        "target": {
+          "key": "button \"src/Warehouse/Orders/DiscountPolicy.cs:11\" in right panel",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "pause",
+      "args": {
+        "seconds": 2
+      }
+    },
+    {
+      "tool": "caption",
+      "args": {
+        "text": "To do: everything still open, in one place"
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "step \"⏸ 4. To do 4 findings · 4 description\" in steps",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "pause",
+      "args": {
+        "seconds": 1.5
+      }
+    },
+    {
+      "tool": "caption",
+      "args": {
+        "text": "Hand the findings to the AI"
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"Findings 4\" in main",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "pause",
+      "args": {
+        "seconds": 2.5
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"Let the AI handle 3 of them\" in main",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "wait_for",
+      "args": {
+        "text": "AI changes"
+      }
+    },
+    {
+      "tool": "caption",
+      "args": {
+        "text": "Its fix comes back to you",
+        "detail": "to review like the rest"
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"AI changes 1\" in main",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "pause",
+      "args": {
+        "seconds": 3.8
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"Show changes\" in main",
+          "nth": 0
+        }
+      }
+    },
+    {
+      "tool": "pause",
+      "args": {
+        "seconds": 1.7
+      }
+    },
+    {
+      "tool": "click",
+      "args": {
+        "target": {
+          "key": "button \"✓ Accept\" in main",
+          "nth": 0
+        }
+      }
+    }
+  ]
+}

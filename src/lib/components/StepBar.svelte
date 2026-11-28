@@ -5,7 +5,7 @@
 
   /** One line over the diff when the step list is hidden (or for a single file): what is on screen,
    *  how far along it is and, for a step, what can be done with it as a whole. */
-  let { title, prog, step = false }: { title: string; prog: Progress; step?: boolean } = $props();
+  let { title, prog, chunkId }: { title: string; prog: Progress; chunkId?: string } = $props();
 </script>
 
 <div class="step-bar">
@@ -15,5 +15,5 @@
     <span class="muted" title="{prog.accepted} accepted · {prog.deferred} in To do · {prog.pending} pending">{prog.pending ? `${prog.pending} pending` : 'all reviewed'}</span>
   {/if}
   <span class="spacer"></span>
-  {#if step}<StepActions pending={prog.pending} small />{/if}
+  {#if chunkId}<StepActions {chunkId} pending={prog.pending} small />{/if}
 </div>

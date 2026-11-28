@@ -4,9 +4,11 @@
 import http from 'node:http';
 import { tools } from './tools.mjs';
 
-/** Starts the bridge for director `d`; `takes` collects the filmed stretches as [from, to] in seconds. */
+/** Starts the bridge for director `d`; `takes` collects the filmed stretches as [from, to] in seconds,
+ *  `steps` every filmed call, to be played again later (lib/replay.mjs). */
 export async function startControl(d) {
   const takes = [];
+  const steps = [];
   let resolveFinished;
   const finished = new Promise((r) => (resolveFinished = r));
   const filmed = () => takes.reduce((sum, [a, b]) => sum + (b - a), 0);
@@ -21,10 +23,14 @@ export async function startControl(d) {
       if (name === 'finish') resolveFinished();
       return String(out ?? 'done');
     }
+    // A ref only means something until the next look: the step keeps how to find the element again.
+    const { ref, ...rest } = args;
+    const step = { tool: name, args: ref ? { ...rest, target: await d.page.evaluate((r) => window.__demoDescribe(r), ref) } : rest };
     await live(true);
     const from = Date.now() / 1000;
     try {
       await tool.run(d, args);
+      steps.push(step);
     } finally {
       takes.push([from, Date.now() / 1000]);
       await live(false);
@@ -49,6 +55,7 @@ export async function startControl(d) {
   return {
     url: `http://127.0.0.1:${server.address().port}`,
     takes,
+    steps,
     finished,
     close: () => new Promise((r) => server.close(r)),
   };

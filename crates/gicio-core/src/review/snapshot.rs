@@ -42,4 +42,6 @@ pub struct Snapshot {
     pub intent_stale: bool,
     pub checking_intent: bool,
     pub intent_error: Option<String>,
+    pub pull_request: Option<crate::pull_request::PullRequestInfo>,
+    pub ai_conclusions: Option<super::AiConclusions>,
 }

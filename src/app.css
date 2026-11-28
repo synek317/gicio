@@ -4,6 +4,7 @@
   --add-bg: #e6ffec; --add-gutter: #ccffd8; --del-bg: #ffebe9; --del-gutter: #ffd7d5;
   --ok: #1a7f37; --warn: #9a6700; --warn-bg: #fff8c5; --err: #cf222e; --ai: #8250df;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --ui-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --find-bg: rgba(255, 196, 0, 0.38); --find-current: rgba(255, 128, 0, 0.75);
   color-scheme: light;
 }
@@ -16,11 +17,12 @@
     --find-bg: rgba(210, 153, 34, 0.4); --find-current: rgba(255, 140, 0, 0.7);
     color-scheme: dark;
   }
-  .code span, .hover-card span { color: var(--shiki-dark) !important; }
 }
+/* The values above are only the first paint: the chosen theme (themes/) sets them on <html>. */
+:root[data-theme='matrix'] .code, :root[data-theme='matrix'] .cm-content { text-shadow: 0 0 3px color-mix(in srgb, currentColor 45%, transparent); }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 13px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 13px/1.45 var(--ui-font); }
 button { font: inherit; color: inherit; background: var(--bg2); border: 1px solid var(--border); border-radius: 6px; padding: 3px 10px; cursor: pointer; white-space: nowrap; }
 button:hover:not(:disabled) { background: var(--bg3); }
 button:disabled { opacity: 0.5; cursor: default; }
@@ -559,3 +561,28 @@ input.invalid, input.invalid:focus { outline-color: var(--err); border-color: va
 .palette-mouse { flex: none; margin: 0; padding: 8px 14px 0; border-top: 1px solid var(--border); border-collapse: collapse; }
 .palette-mouse td { padding: 2px 12px 2px 0; }
 .palette-note { flex: none; margin: 0; padding: 4px 14px 10px; }
+
+/* theme picker (settings) */
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.theme-card { display: flex; flex-direction: column; gap: 6px; padding: 6px; background: var(--bg); text-align: left; white-space: normal; }
+.theme-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.theme-swatch { display: flex; height: 64px; border-radius: 4px; overflow: hidden; border: 1px solid var(--border); }
+.theme-side { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.theme-bar { height: 12px; display: flex; align-items: center; padding: 0 5px; border-bottom: 1px solid; }
+.theme-line { height: 9px; display: flex; align-items: center; gap: 3px; padding: 0 5px; }
+.theme-swatch i { display: block; height: 4px; width: 12%; border-radius: 2px; }
+.theme-bar i { width: 18px; }
+.theme-name { font-size: 12px; }
+.palette li button .palette-current { color: var(--accent); }
+.since-row input.base.pr-url { flex: 1; min-width: 260px; width: auto; }
+.topbar .pr-title { max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.suggestion { display: flex; flex-direction: column; margin: 2px 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.suggestion pre { margin: 0; padding: 4px 8px; font: 11.5px/1.45 var(--mono); white-space: pre-wrap; max-height: 200px; overflow: auto; }
+.suggestion .sug-old { background: var(--del-bg); }
+.suggestion .sug-new { background: var(--add-bg); }
+.suggestion .sug-empty { color: var(--muted); font-style: italic; }
+.ai-conclusions { border-left: 3px solid var(--ai); }
+.ai-conclusions .row { gap: 8px; }
+.msg.remote { border-left: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 0 8px 8px 0; }
+.msg .who.row { display: flex; align-items: center; gap: 6px; }
+.msg .who .post-remote { font-size: 11px; padding: 1px 6px; font-weight: 500; }

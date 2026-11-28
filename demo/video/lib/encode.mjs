@@ -1,4 +1,4 @@
-// Turns the screencast frames into an H.264 MP4 at 30 fps. Only the filmed stretches (`takes`) go in,
+// Turns the screencast frames into an H.264 MP4 at 60 fps. Only the filmed stretches (`takes`) go in,
 // joined back to back, each frame shown for as long as it was on screen within them.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -34,7 +34,7 @@ export function encode({ frames }, takes, out, width) {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   execFileSync(
     'ffmpeg',
-    ['-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-vf', `scale=${width}:-2:flags=lanczos,format=yuv420p`, '-r', '30', '-c:v', 'libx264', '-crf', '20', '-preset', 'slow', '-movflags', '+faststart', out],
+    ['-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-vf', `scale=${width}:-2:flags=lanczos,format=yuv420p`, '-r', '60', '-c:v', 'libx264', '-crf', '20', '-preset', 'slow', '-movflags', '+faststart', out],
     { stdio: 'inherit' },
   );
   return shown.reduce((sum, s) => sum + s.duration, 0);

@@ -4,6 +4,7 @@
 (() => {
   const script = window.__demoScript;
   const E = window.__demoEdits;
+  const L = window.__demoLsp;
   const fx = window.__demoFixture;
   const s = () => fx.snapshot;
   /** Multiplies every wait of the "AI"; the recorder sets it. */
@@ -205,8 +206,12 @@
     if (!tool) return `${args.tool}: nothing to report`;
     const job = startJob('tool', tool.title);
     await stream(job, tool.log, 500);
-    s().findings = s().findings.filter((f) => f.source !== tool.source);
-    addFindings(tool.source, tool.findings);
+    // A formatter changes code: its edit is a change to keep or undo, like an AI's.
+    if (tool.edit) E.apply(tool.edit, null, tool.title);
+    if (tool.findings) {
+      s().findings = s().findings.filter((f) => f.source !== tool.source);
+      addFindings(tool.source, tool.findings);
+    }
     endJob(job);
     await publish();
     return tool.message;
@@ -261,9 +266,17 @@
     ai_models: async (args) => (args.program === 'claude' ? ['fable', 'opus', 'sonnet', 'haiku'] : []),
     ai_tools: async () => ({ claude: true, codex: true, copilot: true }),
     lsp_status: async () => ({ state: 'ready', ...script.lsp, install: null }),
-    lsp_hover: async () => null,
-    lsp_definition: async () => [],
-    lsp_references: async () => [],
+    lsp_hover: async (args) => L.hover(args),
+    lsp_definition: async (args) => L.definition(args),
+    lsp_references: async (args) => L.references(args),
+    lsp_prepare_rename: async (args) => L.prepareRename(args),
+    lsp_rename: async (args) => {
+      const { files, edits, written } = L.rename(args);
+      // What the rename wrote counts as the reviewer's own edit.
+      await mock('set_marks', { keys: written, status: 'accepted' });
+      await publish();
+      return { files, edits };
+    },
   };
 
   window.__demoBackend = {

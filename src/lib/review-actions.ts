@@ -1,7 +1,7 @@
 import { api, inTauri } from './api';
-import { run } from './actions';
+import { currentChunkId, run } from './actions';
 import { app } from './state.svelte';
-import type { ReviewScope, Tool } from './types';
+import type { Finding, ReviewScope, Tool } from './types';
 
 export async function reviewWithAi(scope: ReviewScope, focus: string | null = null) {
   try {
@@ -10,6 +10,11 @@ export async function reviewWithAi(scope: ReviewScope, focus: string | null = nu
   } catch (e) {
     app.toast(String(e), 'error');
   }
+}
+
+/** Writes the code the AI suggested for a finding; like the reviewer's own edit, it counts as accepted. */
+export async function applySuggestion(f: Finding) {
+  if (await run(api.applySuggestion(f.id, currentChunkId()))) app.toast('Suggestion applied. The lines it wrote count as accepted.');
 }
 
 export async function runTool(tool: Tool) {

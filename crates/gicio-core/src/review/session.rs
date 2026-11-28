@@ -140,6 +140,8 @@ impl Session {
             intent_stale: self.intent_stale(),
             checking_intent: self.checking_intent,
             intent_error: self.intent_error.clone(),
+            pull_request: self.state.pull_request.clone(),
+            ai_conclusions: self.state.ai_conclusions.clone(),
         }
     }
 
@@ -460,7 +462,7 @@ impl Session {
 
     pub fn create_thread(&mut self, chunk: Option<ChunkId>, anchor: Option<Anchor>, allow_edits: bool) -> ThreadId {
         let id = self.state.next_thread_id();
-        self.state.threads.push(Thread { id: id.clone(), chunk, anchor, status: ThreadStatus::Open, allow_edits, messages: Vec::new(), busy: false });
+        self.state.threads.push(Thread { id: id.clone(), chunk, anchor, status: ThreadStatus::Open, allow_edits, messages: Vec::new(), busy: false, remote: None });
         self.touch();
         id
     }

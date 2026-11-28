@@ -1,13 +1,16 @@
 <script lang="ts">
   import { api } from '../api';
   import type { BackendForm } from '../backend-form';
+  import { pullRequestLabel } from '../pull-request-url';
   import type { StartOptions } from '../start-options';
   import BackendPicker from './BackendPicker.svelte';
   import StepsPicker from './StepsPicker.svelte';
 
   /** What to review, what happens to accepted lines, the AI and how the review is split, as rows of a
-   *  form. Without AI only the split file by file is left. */
-  let { options = $bindable(), form = $bindable(), repo = null, idPrefix = 'opt' }: { options: StartOptions; form: BackendForm; repo?: string | null; idPrefix?: string } = $props();
+   *  form. Without AI only the split file by file is left. A pull request can be chosen only where
+   *  its URL is bound (`prUrl`). */
+  let { options = $bindable(), form = $bindable(), prUrl = $bindable(), repo = null, idPrefix = 'opt' }: { options: StartOptions; form: BackendForm; prUrl?: string; repo?: string | null; idPrefix?: string } = $props();
+  const prLabel = $derived(prUrl ? pullRequestLabel(prUrl) : null);
   let refs = $state<string[]>([]);
   /** One-click bases; branches the repository does not have are left out once its refs are known. */
   const QUICK = ['main', 'master', 'origin/main', 'HEAD~1'];
@@ -43,6 +46,16 @@
       <datalist id="{idPrefix}-refs">{#each refs as r}<option value={r}></option>{/each}</datalist>
       {#each quick as r (r)}<button class="link" onclick={() => since(r)}>{r}</button>{/each}
     </div>
+    {#if prUrl !== undefined}
+      <div class="since-row">
+        <label class="choice"><input type="radio" bind:group={options.scope} value="pr" /><strong>Pull request</strong></label>
+        <input class="base pr-url" bind:value={prUrl} onfocus={() => (options.scope = 'pr')} spellcheck="false" placeholder="https://github.com/owner/repo/pull/123" aria-label="Pull request or merge request URL" title="A GitHub pull request or a GitLab merge request (also GitHub Enterprise and self-hosted GitLab)" />
+        {#if prLabel}<span class="muted small">{prLabel}</span>{:else if prUrl.trim()}<span class="warn-text small">Not a pull or merge request URL</span>{/if}
+      </div>
+      {#if options.scope === 'pr'}
+        <span class="muted small">Fetched with git into a review copy of its own, so your checkout stays as it is. The clone in Repository (or a recent one) is used when it is a clone of the same project; otherwise gicio clones the project itself.</span>
+      {/if}
+    {/if}
   </div>
 </div>
 

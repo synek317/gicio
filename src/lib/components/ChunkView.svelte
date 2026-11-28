@@ -51,7 +51,7 @@
   {#if head === 'todo'}
     <header class="chunk-head" bind:offsetHeight={headH}><h1>To do</h1></header>
   {:else if head}
-    <header class="chunk-head step-head" bind:offsetHeight={headH}><StepBar {title} {prog} step={head === 'step'} /></header>
+    <header class="chunk-head step-head" bind:offsetHeight={headH}><StepBar {title} {prog} chunkId={head === 'step' ? chunk?.id : undefined} /></header>
   {/if}
 
   {#if v?.kind === 'todo'}<TodoList />{/if}

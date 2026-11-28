@@ -53,10 +53,11 @@ pub fn build_ask_prompt(session: &Session, thread_id: &ThreadId, extra: &ExtraIn
     out.push_str("Conversation (oldest first):\n");
     for m in &thread.messages {
         let who = match (&m.author, m.kind) {
-            (_, MessageKind::CodeChanged) => "[system]",
-            (Author::Human, _) => "Reviewer",
-            (Author::Ai { .. }, _) => "You",
-            (Author::System, _) => "[system]",
+            (_, MessageKind::CodeChanged) => "[system]".to_string(),
+            (Author::Human, _) => "Reviewer".to_string(),
+            (Author::Ai { .. }, _) => "You".to_string(),
+            (Author::System, _) => "[system]".to_string(),
+            (Author::Remote { login }, _) => format!("@{login} (on the pull request)"),
         };
         out.push_str(&format!("{who}: {}\n\n", m.body));
     }

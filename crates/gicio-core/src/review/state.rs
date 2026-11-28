@@ -48,12 +48,18 @@ pub struct ReviewState {
     /// The last check of the change against `intent`.
     #[serde(default)]
     pub intent_check: Option<super::IntentCheck>,
+    /// The pull or merge request under review, when the review was opened from its URL.
+    #[serde(default)]
+    pub pull_request: Option<crate::pull_request::PullRequestInfo>,
+    /// What the AI reviewer concluded the last time it reviewed (part of) the change.
+    #[serde(default)]
+    pub ai_conclusions: Option<super::AiConclusions>,
     next_id: u64,
 }
 
 impl ReviewState {
     pub fn new(repo: RepoRoot, base_ref: GitRef, base_commit: CommitId, backend: AiBackend) -> Self {
-        Self { repo, base_ref, base_commit, backend, chunks: Vec::new(), marks: Marks::default(), threads: Vec::new(), planned_by_ai: false, step_count: Default::default(), file_split: Default::default(), diff_options: Default::default(), stage_mode: Default::default(), chat: Vec::new(), summary: None, findings: Vec::new(), changes: Vec::new(), line_signature: Vec::new(), last_chunk: None, intent: None, intent_check: None, next_id: 1 }
+        Self { repo, base_ref, base_commit, backend, chunks: Vec::new(), marks: Marks::default(), threads: Vec::new(), planned_by_ai: false, step_count: Default::default(), file_split: Default::default(), diff_options: Default::default(), stage_mode: Default::default(), chat: Vec::new(), summary: None, findings: Vec::new(), changes: Vec::new(), line_signature: Vec::new(), last_chunk: None, intent: None, intent_check: None, pull_request: None, ai_conclusions: None, next_id: 1 }
     }
 
     fn next(&mut self) -> u64 {

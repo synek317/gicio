@@ -15,7 +15,7 @@ export async function startScreencast(page, dir, width, height) {
     writes.push(fs.writeFile(file, Buffer.from(data, 'base64')));
     cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {});
   });
-  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: width, maxHeight: height, everyNthFrame: 1 });
+  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: Number(process.env.DEMO_JPEG ?? 92), maxWidth: width, maxHeight: height, everyNthFrame: 1 });
   return {
     async stop() {
       const end = Date.now() / 1000;

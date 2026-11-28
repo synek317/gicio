@@ -73,6 +73,7 @@ pub fn export_markdown(s: &Session) -> String {
                     Author::Human => "**Reviewer**".to_string(),
                     Author::Ai { backend } => format!("**AI ({backend})**"),
                     Author::System => "_gicio_".to_string(),
+                    Author::Remote { login } => format!("**@{login}**"),
                 };
                 out.push_str(&format!("\n{who}: {}\n", m.body));
             }

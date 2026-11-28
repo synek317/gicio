@@ -1,17 +1,19 @@
 import { go, plan, run } from './actions';
+import { reviewWithAi } from './review-actions';
 import { api } from './api';
 import { settings } from './app-settings.svelte';
 import { toBackend, type BackendForm } from './backend-form';
 import { baseOf, nothingToReview, stageOf, type StartOptions } from './start-options';
 import { app } from './state.svelte';
-import type { Snapshot } from './types';
+import type { PullRequestInfo, Snapshot } from './types';
 
 /** Opens (or resumes) the review of `repo` with the given choices. Without `intent` (what the change
  *  should do) a resumed review keeps the one it has and a new one uses the commit messages. With
- *  `fresh` the saved review is moved aside instead of being resumed. */
-export async function openReview(repo: string, o: StartOptions, backend: BackendForm, intent = '', fresh = false) {
+ *  `fresh` the saved review is moved aside instead of being resumed. `pullRequest` is the request
+ *  `repo` is the review copy of; without it a resumed review keeps the one it has. */
+export async function openReview(repo: string, o: StartOptions, backend: BackendForm, intent = '', fresh = false, pullRequest: PullRequestInfo | null = null) {
   const withAi = backend.kind !== 'none';
-  const snap = await api.openSession(repo, baseOf(o), toBackend(backend), stageOf(o), (withAi && intent.trim()) || null, fresh);
+  const snap = await api.openSession(repo, baseOf(o), toBackend(backend), stageOf(o), (withAi && intent.trim()) || null, fresh, pullRequest);
   if (snap.notice) app.toast(snap.notice, 'info', 15000);
   // From the start screen an empty review would be a dead end without any explanation.
   if (!app.snap && !snap.files.length) throw new Error(nothingToReview(o));
@@ -27,6 +29,12 @@ export async function openReview(repo: string, o: StartOptions, backend: Backend
   const last = chunks.find((c) => c.id === snap.lastChunk) ?? chunks[0];
   if (last) go({ kind: 'chunk', id: last.id }, false);
   if (withAi && o.order === 'ai' && !snap.plannedByAi && snap.files.length) plan(false, o.steps);
+  if (withAi && o.aiReview && snap.files.length && !reviewedByAi(snap)) reviewWithAi({ kind: 'all' });
+}
+
+/** A resumed review the AI already went through keeps what it found instead of starting again. */
+function reviewedByAi(snap: Snapshot): boolean {
+  return !!snap.aiConclusions || snap.findings.some((f) => f.source === 'ai');
 }
 
 /** A review the AI does not plan, split differently than asked; an AI plan is kept. */

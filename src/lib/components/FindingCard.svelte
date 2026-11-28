@@ -2,6 +2,7 @@
   import { revealLine, run } from '../actions';
   import { api } from '../api';
   import { renderMarkdown } from '../markdown';
+  import { applySuggestion } from '../review-actions';
   import { showPanel } from '../panels.svelte';
   import { app } from '../state.svelte';
   import type { Finding } from '../types';
@@ -12,6 +13,8 @@
   const beyondTask = $derived(f.source === 'intent');
   /** Text written by the AI, as opposed to the output of a tool. */
   const prose = $derived(f.source === 'ai' || beyondTask);
+  /** Code the AI proposes for these lines, applied with one click while they are unchanged. */
+  const suggested = $derived(f.suggestion != null && f.side === 'new' && f.status === 'open' && !f.outdated);
 
   function discuss() {
     app.composer = { anchor: { path: f.path, side: f.side, start: f.line, end: Math.max(f.line, f.endLine) }, chunk: app.view?.kind === 'chunk' ? app.view.id : null };
@@ -39,9 +42,16 @@
       <button class="link small" onclick={() => (open = true)}>details</button>
     {/if}
   {/if}
+  {#if suggested}
+    <div class="suggestion" title="What the AI suggests instead of these lines">
+      {#if f.code}<pre class="sug-old">{f.code}</pre>{/if}
+      {#if f.suggestion}<pre class="sug-new">{f.suggestion}</pre>{:else}<pre class="sug-new sug-empty">(delete these lines)</pre>{/if}
+    </div>
+  {/if}
   {#if f.status === 'open'}
     <div class="row">
-      {#if app.aiOn}<button class="small primary" onclick={() => run(api.fixFindings([f.id]))} title={beyondTask ? 'Queue an AI job to undo this change; what it does lands as a step at the end of the queue' : 'Queue an AI fix; the change lands as a step at the end of the queue'}>{beyondTask ? 'Undo it' : 'Fix'}</button>{/if}
+      {#if suggested}<button class="small primary" onclick={() => applySuggestion(f)} title="Write the suggested code over these lines; like your own edit, it counts as accepted">Apply suggestion</button>{/if}
+      {#if app.aiOn}<button class="small" class:primary={!suggested} onclick={() => run(api.fixFindings([f.id]))} title={beyondTask ? 'Queue an AI job to undo this change; what it does lands as a step at the end of the queue' : 'Queue an AI fix; the change lands as a step at the end of the queue'}>{beyondTask ? 'Undo it' : 'Fix'}</button>{/if}
       <button class="small" onclick={discuss}>Discuss</button>
       <button class="small ghost" onclick={() => run(api.setFindingsStatus([f.id], 'dismissed'))}>Dismiss</button>
     </div>

@@ -3,17 +3,19 @@
   import { EditorState } from '@codemirror/state';
   import { EditorView, keymap } from '@codemirror/view';
   import { languageFor } from '../cm-language';
-  import { oneDark } from '@codemirror/theme-one-dark';
   import { currentChunkId } from '../actions';
   import { api } from '../api';
   import { lspExtensions } from '../cm-lsp';
   import { cmFindTarget, findExtensions } from '../cm-find';
   import { setFindTarget } from '../find.svelte';
   import { app } from '../state.svelte';
+  import { themeSlot } from '../themes/cm-theme';
+  import { theme } from '../themes/theme.svelte';
 
   let { absPath, repoPath, line, col = null, len = 0, title }: { absPath: string; repoPath: string | null; line: number | null; col?: number | null; len?: number; title: string } = $props();
 
   let host: HTMLElement | undefined = $state();
+  const themed = themeSlot();
   let view = $state.raw<EditorView | null>(null);
   let saving = $state(false);
   let error = $state('');
@@ -49,7 +51,6 @@
     let ed: EditorView | null = null;
     api.readFile(absPath).then(
       (text) => {
-        const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
         ed = new EditorView({
           parent: el,
           state: EditorState.create({
@@ -57,7 +58,7 @@
             extensions: [
               basicSetup,
               ...languageFor(absPath),
-              ...(dark ? [oneDark] : []),
+              themed.extension(theme.current),
               EditorState.readOnly.of(!path),
               keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => (save(), true) }]),
               EditorView.updateListener.of((u) => u.docChanged && (app.editorDirty = true)),
@@ -80,6 +81,10 @@
       view = null;
       app.editorDirty = false;
     };
+  });
+
+  $effect(() => {
+    if (view) return themed.apply(view, theme.current);
   });
 
   $effect(() => {

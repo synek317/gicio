@@ -19,6 +19,7 @@ pub fn build_chat_prompt(s: &Session, extra: &ExtraInstructions, allow_edits: bo
             (_, MessageKind::CodeChanged) | (Author::System, _) => "[system]",
             (Author::Human, _) => "Reviewer",
             (Author::Ai { .. }, _) => "You",
+            (Author::Remote { .. }, _) => "Someone on the pull request",
         };
         out.push_str(&format!("{who}: {}\n\n", m.body));
     }

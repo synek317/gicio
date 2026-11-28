@@ -17,13 +17,16 @@ export interface LineKey { path: string; side: Side; line: number }
 export interface Mark extends LineKey { text: string; status: MarkStatus }
 export interface AnchorInput { path: string; side: Side; start: number; end: number }
 export interface Anchor extends AnchorInput { excerpt: string; outdated?: boolean }
-export type Author = { kind: 'human' } | { kind: 'ai'; backend: string } | { kind: 'system' };
+export type Author = { kind: 'human' } | { kind: 'ai'; backend: string } | { kind: 'system' } | { kind: 'remote'; login: string };
 /** `change`: for a "code changed" note, the AI change it reports. */
-export interface Message { author: Author; kind: 'text' | 'error' | 'codeChanged'; body: string; at: number; change?: string }
+/** `remote`: the comment it is on the pull or merge request (read from there or posted). */
+export interface Message { author: Author; kind: 'text' | 'error' | 'codeChanged'; body: string; at: number; change?: string; remote?: number }
 export type ChangeStatus = 'pending' | 'accepted' | 'rejected';
 /** What one AI job (or tool) changed in the working tree, to look at and keep or undo. */
 export interface AgentChange { id: string; title: string; by: string; thread: string | null; files: string[]; status: ChangeStatus }
-export interface Thread { id: string; chunk: string | null; anchor: Anchor | null; status: ThreadStatus; allowEdits: boolean; messages: Message[]; busy: boolean }
+/** Which discussion on the pull or merge request a thread is. */
+export type RemoteThread = { kind: 'gitHubReview'; root: number } | { kind: 'gitHubConversation' } | { kind: 'gitLabDiscussion'; id: string };
+export interface Thread { id: string; chunk: string | null; anchor: Anchor | null; status: ThreadStatus; allowEdits: boolean; messages: Message[]; busy: boolean; remote?: RemoteThread }
 
 /** `none`: the review runs without AI. */
 export type BackendKind = 'claude' | 'codex' | 'copilot' | 'custom' | 'none';
@@ -50,7 +53,9 @@ export interface CodeRef { path: string; line: number }
 /** One thing the task asks for and how far the change meets it. */
 export interface Requirement { id: string; text: string; verdict: Verdict; note: string; evidence: CodeRef[]; status: RequirementStatus }
 /** `intent`: a change the task did not ask for. */
-export interface Finding { id: string; source: 'ai' | 'clippy' | 'dotnet' | 'intent'; severity: Severity; path: string; side: Side; line: number; endLine: number; title: string; detail: string; status: FindingStatus; outdated?: boolean }
+export interface Finding { id: string; source: 'ai' | 'clippy' | 'dotnet' | 'intent'; severity: Severity; path: string; side: Side; line: number; endLine: number; title: string; detail: string; status: FindingStatus; outdated?: boolean; code?: string; suggestion?: string | null }
+/** The AI reviewer's overall verdict on what it last reviewed (markdown). */
+export interface AiConclusions { title: string; text: string; findings: number }
 export type ReviewScope = { kind: 'all' } | { kind: 'chunk'; id: string } | { kind: 'lines'; path: string; side: Side; start: number; end: number };
 export type Tool = 'fmt' | 'clippy' | 'clippyFix' | 'dotnetFormat' | 'dotnetBuild';
 export interface Symbol { name: string; kind: number; start: number; end: number }
@@ -93,7 +98,15 @@ export interface Snapshot {
   intentStale: boolean;
   checkingIntent: boolean;
   intentError: string | null;
+  /** The pull or merge request under review, when the review was opened from its URL. */
+  pullRequest?: PullRequestInfo | null;
+  aiConclusions?: AiConclusions | null;
 }
+
+/** A GitHub pull request or GitLab merge request; the title only when `gh` or `glab` is installed. */
+export interface PullRequestInfo { url: string; title: string | null }
+/** A request checked out in its own review copy: review everything since `base` in `repo`. */
+export interface PreparedPullRequest { repo: string; base: string; info: PullRequestInfo; description: string | null; warning: string | null }
 
 /** How a missing language server gets installed; `available` when gicio can run the installer itself. */
 export interface LspInstall { command: string; available: boolean; prerequisite: string }
@@ -105,7 +118,7 @@ export type LspStatus = ({ state: 'off' | 'missing' | 'installing' | 'starting' 
   install: LspInstall | null;
 };
 export interface SourceLocation { absPath: string; repoPath: string | null; line: number; character: number; preview: string | null }
-export interface LaunchArgs { repo: string | null; since: string | null; start: boolean; fresh: boolean; warning: string | null }
+export interface LaunchArgs { repo: string | null; since: string | null; pullRequest?: string | null; start: boolean; fresh: boolean; warning: string | null }
 export interface FileTexts { old: string; new: string; binary: boolean }
 
 /** A project search; `include` / `exclude` are comma-separated globs. */

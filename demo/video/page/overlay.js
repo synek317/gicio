@@ -18,6 +18,9 @@
   `;
   const arrow = `<svg viewBox="0 0 26 26" width="26" height="26"><path d="M3 2 L3 21 L8 16.5 L11.5 24 L14.5 22.6 L11 15.2 L17.5 15.2 Z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
 
+  let pos = { x: -100, y: -100 };
+  let gliding = false;
+
   function mount() {
     const style = document.createElement('style');
     style.textContent = css;
@@ -27,8 +30,32 @@
     document.body.append(caption, cursor);
 
     // The tip of the arrow sits at the pointer.
-    const at = (e) => (cursor.style.transform = `translate(${e.clientX - 3}px, ${e.clientY - 2}px)`);
+    const place = (x, y) => {
+      pos = { x, y };
+      cursor.style.transform = `translate(${x - 3}px, ${y - 2}px)`;
+    };
+    const at = (e) => !gliding && place(e.clientX, e.clientY);
     window.addEventListener('mousemove', at, true);
+
+    // The pointer glides on the page's own frames, not mouse events sent one by one, so it moves
+    // as smoothly as the screen is drawn.
+    window.__demoGlide = (x, y, ms) =>
+      new Promise((done) => {
+        const from = { ...pos };
+        const start = performance.now();
+        const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+        gliding = true;
+        const frame = (now) => {
+          const t = Math.min(1, (now - start) / ms);
+          place(from.x + (x - from.x) * ease(t), from.y + (y - from.y) * ease(t));
+          if (t < 1) requestAnimationFrame(frame);
+          else {
+            gliding = false;
+            done();
+          }
+        };
+        requestAnimationFrame(frame);
+      });
     window.addEventListener('mousedown', (e) => {
       at(e);
       cursor.classList.add('down');

@@ -3,9 +3,11 @@
   import { api } from '../api';
   import { needsWork } from '../intent-actions';
   import { renderMarkdown } from '../markdown';
+  import { reviewWithAi } from '../review-actions';
   import { app } from '../state.svelte';
   import type { TodoKind } from '../todo';
   import type { Verdict } from '../types';
+  import AiConclusionsCard from './AiConclusionsCard.svelte';
   import IntentField from './IntentField.svelte';
   import RequirementCard from './RequirementCard.svelte';
 
@@ -20,6 +22,7 @@
   const toDo = $derived(live.filter(needsWork));
   const beyond = $derived(s.findings.filter((f) => f.source === 'intent' && f.status === 'open').length);
   const count = (v: Verdict) => live.filter((r) => r.verdict === v).length;
+  const reviewing = $derived(app.jobs.some((j) => j.kind === 'aiReview' && j.status === 'running'));
 
   function edit() {
     draft = s.intent?.text ?? '';
@@ -57,10 +60,14 @@
       </div>
       <div class="md task-text">{@html renderMarkdown(s.intent.text)}</div>
     </div>
+  {/if}
+  {#if !editing}
     <div class="row wrap">
-      <button class:primary={!s.intentChecked || s.intentStale} class="small" disabled={s.checkingIntent} onclick={() => run(api.checkIntent())}>{s.intentChecked ? 'Check again' : 'Check the change against the description'}</button>
-      {#if s.checkingIntent}<span class="spinner"></span>{/if}
+      {#if s.intent}<button class:primary={!s.intentChecked || s.intentStale} class="small" disabled={s.checkingIntent} onclick={() => run(api.checkIntent())}>{s.intentChecked ? 'Check again' : 'Check the change against the description'}</button>{/if}
+      <button class="small" onclick={() => reviewWithAi({ kind: 'all' })} title="Let the AI look for bugs and problems in the whole change; findings appear next to the code and in To do. For one step, use AI review under the step in the step list.">AI review of the whole change</button>
+      {#if s.checkingIntent || reviewing}<span class="spinner"></span>{/if}
     </div>
+    <AiConclusionsCard linkToTodo />
   {/if}
 
   {#if s.intentError}<div class="error small">{s.intentError}</div>{/if}

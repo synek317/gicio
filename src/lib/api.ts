@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import type { FileSplit, SearchQuery, SearchResults, LaunchArgs, DiffOptions, FileDiff, FindingStatus, FinishAction, RequirementStatus, ReviewScope, StageMode, Symbol, Tool, AiBackend, AnchorInput, FileTexts, JobInfo, LineKey, LspStatus, MarkStatus, SendMode, Snapshot, SourceLocation, StepCount, ThreadStatus } from './types';
+import type { FileSplit, SearchQuery, SearchResults, LaunchArgs, DiffOptions, FileDiff, FindingStatus, FinishAction, RequirementStatus, ReviewScope, StageMode, Symbol, Tool, AiBackend, AnchorInput, FileTexts, JobInfo, LineKey, LspStatus, MarkStatus, PreparedPullRequest, PullRequestInfo, SendMode, Snapshot, SourceLocation, StepCount, ThreadStatus } from './types';
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -10,7 +10,11 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
 }
 
 export const api = {
-  openSession: (repo: string, base: string, backend: AiBackend, stageMode: StageMode, intent: string | null, fresh: boolean) => call<Snapshot>('open_session', { repo, base, backend, stageMode, intent, fresh }),
+  openSession: (repo: string, base: string, backend: AiBackend, stageMode: StageMode, intent: string | null, fresh: boolean, pullRequest: PullRequestInfo | null = null) =>
+    call<Snapshot>('open_session', { repo, base, backend, stageMode, intent, fresh, pullRequest }),
+  preparePullRequest: (url: string, candidates: string[]) => call<PreparedPullRequest>('prepare_pull_request', { url, candidates }),
+  syncPullRequestComments: () => call<{ added: number; snapshot: Snapshot }>('sync_pull_request_comments'),
+  postToPullRequest: (thread: string, message: number) => call<Snapshot>('post_to_pull_request', { thread, message }),
   getSession: () => call<Snapshot>('get_session'),
   launchArgs: () => call<LaunchArgs | null>('launch_args'),
   refresh: () => call<Snapshot>('refresh'),
@@ -40,6 +44,7 @@ export const api = {
   aiReview: (scope: ReviewScope, focus: string | null) => call<void>('ai_review', { scope, focus }),
   setFindingsStatus: (ids: string[], status: FindingStatus) => call<Snapshot>('set_findings_status', { ids, status }),
   fixFindings: (ids: string[]) => call<Snapshot>('fix_findings', { ids }),
+  applySuggestion: (id: string, after: string | null) => call<Snapshot>('apply_suggestion', { id, after }),
   setIntent: (intent: string | null) => call<Snapshot>('set_intent', { intent }),
   checkIntent: () => call<Snapshot>('check_intent'),
   setRequirementStatus: (ids: string[], status: RequirementStatus) => call<Snapshot>('set_requirement_status', { ids, status }),

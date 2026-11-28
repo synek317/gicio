@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { revealThread, run } from '../actions';
   import { api } from '../api';
+  import { postToRequest, requestKind } from '../pull-request-comments';
   import { app } from '../state.svelte';
   import type { SendMode, Thread } from '../types';
   import Composer from './Composer.svelte';
@@ -64,7 +65,7 @@
     {#if a?.excerpt}
       <button class="excerpt" class:expanded onclick={() => (expanded = !expanded)}><pre>{a.excerpt}</pre></button>
     {/if}
-    <Messages messages={thread.messages} busy={thread.busy} {job} busyText="{app.snap?.backend.engine.kind} is working{thread.allowEdits ? ' (may edit code)' : ''}…" />
+    <Messages messages={thread.messages} busy={thread.busy} {job} post={app.snap?.pullRequest ? (i) => postToRequest(thread.id, i) : undefined} requestKind={requestKind()} busyText="{app.snap?.backend.engine.kind} is working{thread.allowEdits ? ' (may edit code)' : ''}…" />
     {#if !thread.busy}
       <Composer {send} bind:allowEdits reply oneLine placeholder={app.aiOn ? 'Reply… (⌘↵ asks the AI)' : 'Add to the note…'} />
     {/if}

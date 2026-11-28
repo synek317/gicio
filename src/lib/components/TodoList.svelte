@@ -4,6 +4,7 @@
   import { app } from '../state.svelte';
   import { TODO_KINDS } from '../todo';
   import { aiCount, dismissFindings, handToAi } from '../todo-actions';
+  import AiConclusionsCard from './AiConclusionsCard.svelte';
   import FindingCard from './FindingCard.svelte';
   import RequirementCard from './RequirementCard.svelte';
   import TodoChange from './TodoChange.svelte';
@@ -28,6 +29,7 @@
 </script>
 
 <div class="todo-list">
+  <AiConclusionsCard />
   {#if kinds.length > 1}
     <div class="seg todo-filter">
       <button class:active={!app.todoFilter} onclick={() => (app.todoFilter = null)}>All <span class="muted">{app.todo.length}</span></button>

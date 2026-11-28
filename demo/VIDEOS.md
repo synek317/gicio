@@ -1,5 +1,9 @@
 # Demo videos
 
+The short videos in the README are recorded by a script, with no screen recording by hand: see
+[`video/`](video/README.md). What follows is the shot list for two longer videos, recorded by hand
+with a real AI.
+
 Two videos, one per demo project, that together go through most of gicio. Each is a list of shots:
 what to do, and what has to be visible before going on. Waiting for the AI is cut out afterwards
 (see [Recording](#recording)), so pace the actions for the viewer, not for the AI.
@@ -75,5 +79,5 @@ demo/record/encode.sh frames/ shelf.mp4             # to a video, with the waiti
 
 Two shots need more than clicks in the background: shot 3 of video 1 (the AI field opens a
 pop-up) and shot 4 of video 2 (F2 renames the name under the mouse pointer, and needs csharp-ls).
-Do them by hand or with full control of the screen. The videos in [`docs/videos`](../docs/videos)
-were recorded in the background, so they leave both out.
+Do them by hand or with full control of the screen; recorded in the background, a video leaves
+both out.

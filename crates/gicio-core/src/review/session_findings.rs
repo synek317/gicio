@@ -49,6 +49,7 @@ impl Session {
             status: FindingStatus::Open,
             code,
             outdated: false,
+            suggestion: if side == Side::New { r.suggestion.clone() } else { None },
         });
         true
     }
@@ -74,6 +75,7 @@ impl Session {
                 status: FindingStatus::Open,
                 code,
                 outdated: false,
+                suggestion: None,
             });
             n += 1;
         }

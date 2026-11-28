@@ -2,9 +2,11 @@
   "name": "gicio-demo-video",
   "private": true,
   "type": "module",
-  "description": "Records the gicio demo video in the browser mock, without a real AI",
+  "description": "Records the README clips and screenshots of gicio on demo projects",
   "scripts": {
-    "record": "node record.mjs"
+    "record": "node record.mjs",
+    "screenshots": "node screenshots.mjs",
+    "take": "node record.mjs --direct codex"
   },
   "dependencies": {
     "playwright-core": "^1.65.1"

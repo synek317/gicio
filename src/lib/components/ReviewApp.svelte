@@ -22,6 +22,16 @@
     if (app.snap) runBackgroundChecks(app.snap);
   });
 
+  // Say when an AI review is done; its conclusions wait at the top of To do.
+  let lastConclusions = app.snap?.aiConclusions;
+  $effect(() => {
+    const c = app.snap?.aiConclusions;
+    if (c && c !== lastConclusions && (c.text !== lastConclusions?.text || c.title !== lastConclusions?.title)) {
+      app.toast(`${c.title} is done: ${c.findings} finding${c.findings === 1 ? '' : 's'}. Its conclusions are at the top of To do.`, 'info', 10000);
+    }
+    lastConclusions = c;
+  });
+
   // Offer to wrap up when the last change gets accepted (not when an already finished review opens).
   let wasFinished = app.finished;
   $effect(() => {

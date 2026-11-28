@@ -4,6 +4,7 @@ use crate::state::AppState;
 use gicio_core::ai::AiBackend;
 use gicio_core::diff::{self, FileTexts};
 use gicio_core::domain::{ChangeIntent, ChunkId, FilePath, GitRef};
+use gicio_core::pull_request::PullRequestInfo;
 use gicio_core::review::{FileSplit, Session, Snapshot};
 use gicio_core::stage::StageMode;
 use std::path::PathBuf;
@@ -12,13 +13,18 @@ use tauri::{AppHandle, State};
 const MAX_PEEK_BYTES: u64 = 4 * 1024 * 1024;
 
 #[tauri::command]
-pub async fn open_session(app: AppHandle, state: State<'_, AppState>, repo: PathBuf, base: GitRef, backend: AiBackend, stage_mode: StageMode, intent: Option<ChangeIntent>, fresh: bool) -> Result<Snapshot, String> {
+pub async fn open_session(app: AppHandle, state: State<'_, AppState>, repo: PathBuf, base: GitRef, backend: AiBackend, stage_mode: StageMode, intent: Option<ChangeIntent>, fresh: bool, pull_request: Option<PullRequestInfo>) -> Result<Snapshot, String> {
     let session = tauri::async_runtime::spawn_blocking(move || {
         let open = if fresh { Session::open_fresh } else { Session::open };
         let mut session = open(&repo, base, backend, stage_mode)?;
         // Without a new description the review keeps the one it has.
         if intent.is_some() {
             session.set_intent(intent)?;
+        }
+        // Opened again from the request's URL: its title may have changed. Otherwise it stays.
+        if pull_request.is_some() {
+            session.state.pull_request = pull_request;
+            session.save()?;
         }
         anyhow::Ok(session)
     })

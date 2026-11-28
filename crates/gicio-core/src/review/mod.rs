@@ -1,4 +1,5 @@
 mod agent_change;
+mod ai_conclusions;
 mod anchors;
 mod chunk;
 mod coverage;
@@ -17,12 +18,15 @@ mod session_changes;
 mod session_findings;
 mod session_intent;
 mod session_plan;
+mod session_remote;
+mod session_suggestions;
 mod signature;
 mod snapshot;
 mod state;
 mod thread;
 
 pub use agent_change::{AgentChange, ChangeStatus};
+pub use ai_conclusions::AiConclusions;
 pub use anchors::locate;
 pub use chunk::{Chunk, ChunkOrigin, HunkPart, HunkRef, Note, PlannedChunk, PlannedItem};
 pub use coverage::Coverage;

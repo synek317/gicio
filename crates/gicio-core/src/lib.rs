@@ -5,6 +5,7 @@ pub mod git;
 pub mod lsp;
 pub mod process;
 pub mod project;
+pub mod pull_request;
 pub mod review;
 pub mod search;
 pub mod skip;

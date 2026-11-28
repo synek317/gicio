@@ -1,6 +1,7 @@
-//! Command line: `gicio [PATH] [--since REF] [--start] [--fresh]`.
+//! Command line: `gicio [PATH | PR-URL] [--since REF] [--start] [--fresh]`.
 
 use gicio_core::domain::{GitRef, RepoRoot};
+use gicio_core::pull_request::PullRequestUrl;
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -8,9 +9,11 @@ use std::sync::Mutex;
 const USAGE: &str = "\
 Review huge changes with AI assist.
 
-Usage: gicio [PATH] [--since REF] [--start] [--fresh]
+Usage: gicio [PATH | PR-URL] [--since REF] [--start] [--fresh]
 
   PATH          repository to review (default: the current directory)
+  PR-URL        GitHub pull request or GitLab merge request to review, fetched into a review copy
+                of its own (from the clone in the current directory when it is one)
   --since REF   review everything since REF (a branch or commit) instead of uncommitted changes
   --start       start the review right away, skipping the start screen
   --fresh       ignore what is remembered: show the start screen with the default choices and do
@@ -23,6 +26,8 @@ Usage: gicio [PATH] [--since REF] [--start] [--fresh]
 pub struct LaunchArgs {
     pub repo: Option<RepoRoot>,
     pub since: Option<GitRef>,
+    /// A pull or merge request to review instead of `repo`'s own changes.
+    pub pull_request: Option<PullRequestUrl>,
     pub start: bool,
     pub fresh: bool,
     pub warning: Option<String>,
@@ -45,6 +50,7 @@ impl LaunchArgs {
     fn parse(args: impl IntoIterator<Item = String>, cwd: Option<PathBuf>) -> Option<Self> {
         let mut path: Option<PathBuf> = None;
         let mut since = None;
+        let mut pull_request = None;
         let mut start = false;
         let mut fresh = false;
         let mut warnings = Vec::new();
@@ -61,6 +67,10 @@ impl LaunchArgs {
                 // macOS adds a process serial number when launched from Finder.
                 s if s.starts_with("-psn_") => {}
                 s if s.starts_with('-') => warnings.push(format!("unknown option {s} (see gicio --help)")),
+                s if s.contains("://") || !std::path::Path::new(s).exists() && PullRequestUrl::parse(s).is_ok() => match PullRequestUrl::parse(s) {
+                    Ok(url) => pull_request = Some(url),
+                    Err(e) => warnings.push(format!("{e:#}")),
+                },
                 s => path = Some(PathBuf::from(s)),
             }
         }
@@ -70,7 +80,8 @@ impl LaunchArgs {
         if repo.is_none() && explicit {
             warnings.push(format!("not a git repository: {}", dir.map(|d| d.display().to_string()).unwrap_or_default()));
         }
-        Some(Self { start: start && repo.is_some(), fresh, repo, since, warning: (!warnings.is_empty()).then(|| warnings.join("; ")) })
+        let start = start && (repo.is_some() || pull_request.is_some());
+        Some(Self { start, fresh, repo, since, pull_request, warning: (!warnings.is_empty()).then(|| warnings.join("; ")) })
     }
 }
 
@@ -118,6 +129,15 @@ mod tests {
         assert!(a.repo.is_none() && a.warning.is_none());
         let a = parse(&["/", "--start"], "/").unwrap();
         assert!(a.repo.is_none() && !a.start && a.warning.unwrap().contains("not a git repository"));
+    }
+
+    #[test]
+    fn pull_request_urls() {
+        let a = parse(&["https://github.com/a/b/pull/3", "--start"], "/").unwrap();
+        assert_eq!(a.pull_request.unwrap().to_string(), "https://github.com/a/b/pull/3");
+        assert!(a.start && a.repo.is_none() && a.warning.is_none());
+        let a = parse(&["https://github.com/a/b/issues/3"], "/").unwrap();
+        assert!(a.pull_request.is_none() && a.warning.unwrap().contains("pull request"));
     }
 
     #[test]

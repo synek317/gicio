@@ -65,4 +65,8 @@ pub struct Finding {
     pub code: String,
     #[serde(default)]
     pub outdated: bool,
+    /// Code the AI proposes instead of new-file lines `line..=end_line`, which the reviewer can apply
+    /// with one click.
+    #[serde(default)]
+    pub suggestion: Option<String>,
 }

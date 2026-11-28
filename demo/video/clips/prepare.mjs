@@ -14,6 +14,11 @@ export async function fillStart(d) {
   await d.page.locator('#start-intent').fill(d.project.task);
 }
 
+/** The start screen with only the description filled in; the AI and the steps are left as they come. */
+export async function fillDescription(d) {
+  await d.page.locator('#start-intent').fill(d.project.task);
+}
+
 /** A review opened and planned by the AI, on its first step. */
 export async function openReview(d) {
   const { button } = ui(d.page);

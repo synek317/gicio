@@ -5,7 +5,7 @@ use crate::process::sync_command;
 use anyhow::{bail, Context, Result};
 use std::path::{Path, PathBuf};
 
-fn git(dir: &Path, args: &[&str]) -> Result<Vec<u8>> {
+pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<Vec<u8>> {
     let out = sync_command("git")
         .arg("-C")
         .arg(dir)
@@ -46,8 +46,27 @@ fn git_with_index(dir: &Path, index: &Path, args: &[&str]) -> Result<Vec<u8>> {
     Ok(out.stdout)
 }
 
-fn git_str(dir: &Path, args: &[&str]) -> Result<String> {
+pub(crate) fn git_str(dir: &Path, args: &[&str]) -> Result<String> {
     Ok(String::from_utf8(git(dir, args)?)?.trim().to_string())
+}
+
+/// `git` talking to a server: never asks anything (there is no terminal to answer in; a password
+/// has to come from a credential helper or an ssh agent) and finds ssh and credential helpers on
+/// the login-shell PATH.
+pub(crate) fn git_network(dir: &Path, args: &[&str]) -> Result<Vec<u8>> {
+    let out = sync_command("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .env("PATH", crate::ai::login_path())
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .context("failed to run git")?;
+    if !out.status.success() {
+        bail!("git {}: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim());
+    }
+    Ok(out.stdout)
 }
 
 pub fn toplevel(path: &Path) -> Result<RepoRoot> {

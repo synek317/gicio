@@ -5,10 +5,11 @@
   import { EditorView, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view';
   import { unifiedMergeView } from '@codemirror/merge';
   import { languageFor } from '../cm-language';
-  import { oneDark } from '@codemirror/theme-one-dark';
   import { currentChunkId } from '../actions';
   import { api } from '../api';
   import { app } from '../state.svelte';
+  import { themeSlot } from '../themes/cm-theme';
+  import { theme } from '../themes/theme.svelte';
   import type { Hunk } from '../types';
 
   /** Edits the lines a hunk shows (its new side plus any extra context) right in the diff. It shows
@@ -29,6 +30,7 @@
   const absPath = `${app.snap!.repo}/${path}`;
 
   let host: HTMLElement | undefined = $state();
+  const themed = themeSlot();
   let view = $state.raw<EditorView | null>(null);
   let onDisk = '';
   let saving = $state(false);
@@ -78,7 +80,6 @@
     api.readFile(absPath).then(
       (text) => {
         onDisk = regionOf(text);
-        const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
         ed = new EditorView({
           parent: el,
           state: EditorState.create({
@@ -91,7 +92,7 @@
               unifiedMergeView({ original, mergeControls: false, gutter: false, highlightChanges: false }),
               EditorView.lineWrapping,
               ...languageFor(path),
-              ...(dark ? [oneDark] : []),
+              themed.extension(theme.current),
               keymap.of([
                 { key: 'Mod-s', preventDefault: true, run: () => (save(), true) },
                 { key: 'Mod-Enter', preventDefault: true, run: () => (save(), true) },
@@ -113,6 +114,10 @@
       ed?.destroy();
       view = null;
     };
+  });
+
+  $effect(() => {
+    if (view) return themed.apply(view, theme.current);
   });
 </script>
 
