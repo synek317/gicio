@@ -1,3 +1,4 @@
+use crate::command_error::CommandError;
 use super::{JobId, JobKind, JobStatus, Jobs};
 use crate::publish::{err, publish};
 use crate::state::AppState;
@@ -12,7 +13,7 @@ pub fn spawn_thread_job(app: AppHandle, thread: ThreadId, title: String) {
     let job = app.state::<AppState>().jobs.add(&app, JobKind::Ask, title.clone(), Some(thread.to_string()), JobStatus::Running);
     tauri::async_runtime::spawn(async move {
         let state = app.state::<AppState>();
-        let prepared = (|| -> Result<_, String> {
+        let prepared = (|| -> Result<_, CommandError> {
             let mut s = state.session()?;
             let prompt = ai::build_ask_prompt(&s, &thread, &state.settings.instructions()).map_err(err)?;
             let t = s.thread_mut(&thread).map_err(err)?;
@@ -33,17 +34,17 @@ pub fn spawn_thread_job(app: AppHandle, thread: ThreadId, title: String) {
     });
 }
 
-fn finish(app: &AppHandle, thread: &ThreadId, job: &JobId, answer: Result<(String, String), String>, title: &str, before: Option<TreeId>) {
+fn finish(app: &AppHandle, thread: &ThreadId, job: &JobId, answer: Result<(String, String), CommandError>, title: &str, before: Option<TreeId>) {
     let state = app.state::<AppState>();
     let status = match &answer {
         Ok(_) => JobStatus::Done,
-        Err(e) if e.contains("stopped") => JobStatus::Cancelled,
+        Err(e) if e.is_stop() => JobStatus::Cancelled,
         Err(_) => JobStatus::Failed,
     };
     if let Ok(mut s) = state.session() {
         let msg = match answer {
             Ok((text, label)) => Message::new(Author::Ai { backend: label }, MessageKind::Text, text.trim()),
-            Err(e) => Message::new(Author::System, MessageKind::Error, e),
+            Err(e) => Message::new(Author::System, MessageKind::Error, e.to_string()),
         };
         let _ = s.push_message(thread, msg);
         let after = s.thread(thread).ok().and_then(|t| t.chunk.clone());

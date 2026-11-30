@@ -13,6 +13,7 @@ pub mod pull_request;
 pub mod review;
 pub mod search;
 pub mod session;
+pub mod stored;
 pub mod threads;
 pub mod tools;
 pub mod settings;

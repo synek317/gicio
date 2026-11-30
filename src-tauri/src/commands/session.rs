@@ -1,4 +1,6 @@
+use crate::command_error::CommandError;
 use crate::commands::lsp::start_lsp;
+use anyhow::Context;
 use crate::commands::pull_request::gicio_home;
 use crate::publish::{err, publish};
 use crate::state::AppState;
@@ -14,7 +16,7 @@ use tauri::{AppHandle, State};
 const MAX_PEEK_BYTES: u64 = 4 * 1024 * 1024;
 
 #[tauri::command]
-pub async fn open_session(app: AppHandle, state: State<'_, AppState>, repo: PathBuf, base: GitRef, backend: AiBackend, stage_mode: StageMode, intent: Option<ChangeIntent>, fresh: bool, pull_request: Option<PullRequestInfo>) -> Result<Snapshot, String> {
+pub async fn open_session(app: AppHandle, state: State<'_, AppState>, repo: PathBuf, base: GitRef, backend: AiBackend, stage_mode: StageMode, intent: Option<ChangeIntent>, fresh: bool, pull_request: Option<PullRequestInfo>) -> Result<Snapshot, CommandError> {
     // A request's review belongs to the request, whichever clone its review copy was made from.
     let file = match &pull_request {
         Some(pr) => Some(gicio_home(&app)?.progress(&pr.url).map_err(err)?),
@@ -47,25 +49,25 @@ pub async fn open_session(app: AppHandle, state: State<'_, AppState>, repo: Path
 }
 
 #[tauri::command]
-pub fn get_session(state: State<'_, AppState>) -> Result<Snapshot, String> {
+pub fn get_session(state: State<'_, AppState>) -> Result<Snapshot, CommandError> {
     Ok(state.session()?.snapshot())
 }
 
 #[tauri::command]
-pub fn refresh(app: AppHandle, state: State<'_, AppState>) -> Result<Snapshot, String> {
+pub fn refresh(app: AppHandle, state: State<'_, AppState>) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
     s.refresh(None).map_err(err)?;
     Ok(publish(&app, &s))
 }
 
 #[tauri::command]
-pub fn list_refs(repo: PathBuf) -> Result<Vec<String>, String> {
+pub fn list_refs(repo: PathBuf) -> Result<Vec<String>, CommandError> {
     let root = gicio_core::git::toplevel(&repo).map_err(err)?;
     gicio_core::git::list_refs(&root).map_err(err)
 }
 
 #[tauri::command]
-pub fn file_texts(state: State<'_, AppState>, path: FilePath) -> Result<FileTexts, String> {
+pub fn file_texts(state: State<'_, AppState>, path: FilePath) -> Result<FileTexts, CommandError> {
     let s = state.session()?;
     let file = s.file(&path).ok_or("file is not part of the change")?;
     diff::file_texts(&s.state.repo, &s.state.base_commit, &file.path, file.old_path.as_ref(), file.status).map_err(err)
@@ -73,17 +75,17 @@ pub fn file_texts(state: State<'_, AppState>, path: FilePath) -> Result<FileText
 
 /// Read-only peek at any file (definition targets may live in std or dependencies).
 #[tauri::command]
-pub fn read_file(abs_path: PathBuf) -> Result<String, String> {
-    let meta = std::fs::metadata(&abs_path).map_err(err)?;
+pub fn read_file(abs_path: PathBuf) -> Result<String, CommandError> {
+    let meta = std::fs::metadata(&abs_path).with_context(|| format!("cannot read {}", abs_path.display()))?;
     if meta.len() > MAX_PEEK_BYTES {
         return Err("file too large to preview".into());
     }
-    std::fs::read_to_string(&abs_path).map_err(err)
+    Ok(std::fs::read_to_string(&abs_path).with_context(|| format!("cannot read {}", abs_path.display()))?)
 }
 
 /// Discards all review progress for this base and starts with a file-by-file queue.
 #[tauri::command]
-pub fn reset_review(app: AppHandle, state: State<'_, AppState>) -> Result<Snapshot, String> {
+pub fn reset_review(app: AppHandle, state: State<'_, AppState>) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
     s.reset();
     Ok(publish(&app, &s))
@@ -91,14 +93,14 @@ pub fn reset_review(app: AppHandle, state: State<'_, AppState>) -> Result<Snapsh
 
 /// Saves the reviewer's own edit of a working-tree file.
 #[tauri::command]
-pub fn save_file(app: AppHandle, state: State<'_, AppState>, path: FilePath, text: String, after: Option<ChunkId>) -> Result<Snapshot, String> {
+pub fn save_file(app: AppHandle, state: State<'_, AppState>, path: FilePath, text: String, after: Option<ChunkId>) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
     s.save_user_edit(&path, &text, after).map_err(err)?;
     Ok(publish(&app, &s))
 }
 
 #[tauri::command]
-pub fn set_diff_options(app: AppHandle, state: State<'_, AppState>, options: gicio_core::diff::DiffOptions) -> Result<Snapshot, String> {
+pub fn set_diff_options(app: AppHandle, state: State<'_, AppState>, options: gicio_core::diff::DiffOptions) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
     s.set_diff_options(options).map_err(err)?;
     Ok(publish(&app, &s))
@@ -106,12 +108,12 @@ pub fn set_diff_options(app: AppHandle, state: State<'_, AppState>, options: gic
 
 /// Writes an exported file the user picked in a save dialog.
 #[tauri::command]
-pub fn write_text_file(path: PathBuf, text: String) -> Result<(), String> {
-    std::fs::write(path, text).map_err(err)
+pub fn write_text_file(path: PathBuf, text: String) -> Result<(), CommandError> {
+    Ok(std::fs::write(&path, text).with_context(|| format!("cannot write {}", path.display()))?)
 }
 
 #[tauri::command]
-pub fn set_stage_mode(app: AppHandle, state: State<'_, AppState>, mode: StageMode) -> Result<Snapshot, String> {
+pub fn set_stage_mode(app: AppHandle, state: State<'_, AppState>, mode: StageMode) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
     s.set_stage_mode(mode).map_err(err)?;
     Ok(publish(&app, &s))
@@ -119,7 +121,7 @@ pub fn set_stage_mode(app: AppHandle, state: State<'_, AppState>, mode: StageMod
 
 /// Review file by file (or by directory or library) instead of in AI-planned steps.
 #[tauri::command]
-pub fn plan_by_files(app: AppHandle, state: State<'_, AppState>, split: FileSplit) -> Result<Snapshot, String> {
+pub fn plan_by_files(app: AppHandle, state: State<'_, AppState>, split: FileSplit) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
     s.plan_by_files(split);
     Ok(publish(&app, &s))
@@ -127,7 +129,7 @@ pub fn plan_by_files(app: AppHandle, state: State<'_, AppState>, split: FileSpli
 
 /// Remembers the step the reviewer is on, to return there next time.
 #[tauri::command]
-pub fn set_last_chunk(state: State<'_, AppState>, chunk: Option<gicio_core::domain::ChunkId>) -> Result<(), String> {
+pub fn set_last_chunk(state: State<'_, AppState>, chunk: Option<gicio_core::domain::ChunkId>) -> Result<(), CommandError> {
     state.session()?.set_last_chunk(chunk);
     Ok(())
 }

@@ -18,6 +18,8 @@ mod json_extract;
 mod language;
 mod model_name;
 mod models;
+mod module_rule;
+mod modules;
 mod numbered;
 mod plan;
 mod plan_labels;

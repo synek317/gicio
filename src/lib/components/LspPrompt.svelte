@@ -22,7 +22,7 @@
       await f();
       if (done) app.toast(`${name} ${done}`);
     } catch (e) {
-      app.toast(String(e), 'error');
+      app.fail(e);
     }
     app.lsp = await api.lspStatus().catch(() => app.lsp);
   }

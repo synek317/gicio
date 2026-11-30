@@ -19,6 +19,8 @@ pub enum LocalChangeKind {
 #[serde(rename_all = "camelCase")]
 pub struct LocalChange {
     pub path: FilePath,
+    /// The name in the checked out commit, when it was renamed.
+    pub old_path: Option<FilePath>,
     pub kind: LocalChangeKind,
 }
 
@@ -33,6 +35,7 @@ pub fn list(root: &RepoRoot) -> Result<Vec<LocalChange>> {
         .into_iter()
         .map(|f| LocalChange {
             path: f.path,
+            old_path: f.old_path,
             kind: match f.kind {
                 ChangeKind::Added => LocalChangeKind::Added,
                 ChangeKind::Modified => LocalChangeKind::Modified,

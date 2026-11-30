@@ -1,13 +1,13 @@
-//! App-wide settings (settings window), stored as JSON in the app config directory. The
+//! App-wide settings (settings window), stored as JSON in `~/.gicio` (see [`SettingsFile`]). The
 //! backend only interprets the AI instructions; everything else belongs to the UI.
 
 use gicio_core::ai::ExtraInstructions;
 use gicio_core::skip::{SkipFilter, DEFAULT_SKIP_PATTERNS};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::path::PathBuf;
+use crate::settings_file::SettingsFile;
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -42,13 +42,11 @@ pub struct SettingsStore {
     current: Mutex<AppSettings>,
 }
 
-fn path(app: &AppHandle) -> Option<PathBuf> {
-    app.path().app_config_dir().ok().map(|d| d.join("settings.json"))
-}
-
 impl SettingsStore {
+    /// The saved settings: from `~/.gicio`, else from where older versions kept them.
     pub fn load(&self, app: &AppHandle) {
-        let loaded = path(app).and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let files = [SettingsFile::current(app).ok(), SettingsFile::legacy(app)];
+        let loaded = files.iter().flatten().find_map(|f| f.read()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         *self.current.lock().unwrap() = loaded;
     }
 
@@ -57,11 +55,7 @@ impl SettingsStore {
     }
 
     pub fn save(&self, app: &AppHandle, s: AppSettings) -> Result<(), String> {
-        let p = path(app).ok_or("no config directory")?;
-        if let Some(d) = p.parent() {
-            std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
-        }
-        std::fs::write(&p, serde_json::to_vec_pretty(&s).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+        SettingsFile::current(app)?.write(&serde_json::to_vec_pretty(&s).map_err(|e| e.to_string())?)?;
         *self.current.lock().unwrap() = s;
         Ok(())
     }

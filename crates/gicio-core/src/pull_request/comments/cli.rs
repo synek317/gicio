@@ -1,10 +1,10 @@
 //! `gh api` and `glab api`: REST calls with the CLI's own sign-in, so gicio never handles tokens.
 
 use super::super::{Forge, PullRequestUrl};
-use crate::activity::{self, ActivityKind};
+use crate::activity::{self, ActivityKind, Ran};
 use crate::ai::{login_path, resolve_program};
 use crate::process::sync_command;
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result};
 use serde::de::DeserializeOwned;
 use std::io::Write;
 use std::process::Stdio;
@@ -37,12 +37,13 @@ fn api(pr: &PullRequestUrl, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u
         }
         child.wait_with_output()
     })
-    .with_context(|| format!("failed to run {}", forge.cli()))?;
-    if !out.status.success() {
-        let err = String::from_utf8_lossy(&out.stderr);
-        let hint = if err.contains("auth login") || err.contains("401") || err.contains("not logged") { format!(" Sign in with `{} auth login`.", forge.cli()) } else { String::new() };
-        bail!("{} api {}: {}{hint}", forge.cli(), args.last().unwrap_or(&""), err.trim());
-    }
+    .and_then(Ran::success)
+    .map_err(|failure| {
+        let said = failure.output().join("\n");
+        let signed_out = said.contains("auth login") || said.contains("401") || said.contains("not logged");
+        let e = anyhow::Error::new(failure);
+        if signed_out { e.context(format!("{} is not signed in: sign in with `{} auth login`", forge.cli(), forge.cli())) } else { e }
+    })?;
     Ok(out.stdout)
 }
 

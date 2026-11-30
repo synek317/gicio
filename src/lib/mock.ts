@@ -124,7 +124,7 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
       return bump();
     }
     case 'pull_request_hand_back_info': {
-      // `?fork` simulates a request from a fork that allows no edits; `?nochanges` a clean review copy.
+      // `?fork`: a request from a fork; `?nochanges`: a clean review copy; `?stale`: the request moved on.
       const q = new URLSearchParams(location.search);
       const url = s.pullRequest?.url ?? '';
       const gitlab = url.includes('/-/merge_requests/');
@@ -133,22 +133,27 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
       return {
         label: gitlab ? `MR !${n}` : `PR #${n}`,
         forge: gitlab ? 'gitlab' : 'github',
-        changes: q.has('nochanges') ? [] : [{ path: 'src/Warehouse.cs', kind: 'modified' }, { path: 'src/TransferTests.cs', kind: 'added' }],
-        source: q.has('fork') ? { project: 'someone/fork', branch: 'transfers', fork: true, writable: false, open: true } : { project, branch: 'feature/transfers', fork: false, writable: true, open: true },
-        sourceError: null,
+        changes: q.has('nochanges') ? [] : [{ path: 'src/Warehouse.cs', oldPath: null, kind: 'modified' }, { path: 'src/TransferTests.cs', oldPath: null, kind: 'added' }],
+        details: { author: { username: 'ann' }, project: q.has('fork') ? 'someone/fork' : project, branch: 'feature/transfers', fork: q.has('fork'), open: true },
+        detailsError: null,
+        stale: q.has('stale'),
         suggestedBranch: `review/${gitlab ? 'mr' : 'pr'}-${n}`,
       };
     }
+    case 'suggest_review_commit_message':
+      return 'Cover transfers within one warehouse\n\nSuggested while reviewing.';
     case 'hand_back_pull_request': {
       // Nothing leaves the browser: the mock only says what the backend would have done.
-      const done: string[] = [];
-      const c = args.plan.changes;
-      if (c?.kind === 'pushToSource') done.push('Mock: pushed abc12345 to feature/transfers');
-      if (c?.kind === 'newRequest') done.push(`Mock: pushed abc12345 to the new branch ${c.branch}`, `Mock: opened a request into feature/transfers`);
-      if (args.plan.verdict) done.push(`Mock: ${args.plan.verdict.verdict}${args.plan.verdict.note ? ' with a comment' : ''}`);
-      if (new URLSearchParams(location.search).has('handbackfail')) throw new Error(`${done[0] ?? 'Nothing done'}. But then: mock failure`);
-      (window as any).__handBack = args.plan;
-      return { done, snapshot: bump() };
+      const p = args.plan;
+      const gitlab = (s.pullRequest?.url ?? '').includes('/-/merge_requests/');
+      const link = p.kind === 'newRequest' ? (gitlab ? 'https://gitlab.com/acme/shop/-/merge_requests/99' : 'https://github.com/acme/shop/pull/99') : null;
+      const done =
+        p.kind === 'approve' ? ['Mock: approved'] :
+        p.kind === 'suggest' ? ['Mock: posted 3 suggestion(s) on lines', 'Mock: posted a comment with 1 change(s) that could not go on lines of the diff'] :
+        [`Mock: committed abc1234567 and pushed it to the new branch ${p.branch}`, `Mock: opened ${link} into feature/transfers`, 'Mock: assigned it to ann'];
+      if (new URLSearchParams(location.search).has('handbackfail')) throw new Error(`${done[0]}. But then: mock failure`);
+      (window as any).__handBack = p;
+      return { done, link, snapshot: bump() };
     }
     case 'create_thread': {
       const id = `t${s.threads.length + 100}`;

@@ -1,11 +1,11 @@
 use super::command::{prepare, Output};
 use super::events::{parse_claude, ClaudeEvent};
 use super::{AccessMode, AiBackend};
-use crate::activity::{Activity, ActivityKind};
+use crate::activity::{Activity, ActivityKind, CommandLine, ProcessFailure};
 use crate::domain::RepoRoot;
 use anyhow::{anyhow, bail, Context, Result};
 use std::process::Stdio;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, oneshot};
 
@@ -34,6 +34,14 @@ pub async fn run_with_text(backend: &AiBackend, repo: &RepoRoot, prompt: &str, m
     let mut cmd = prepared.cmd;
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     let act = Activity::of_tokio(ActivityKind::Ai, &cmd);
+    let activity = act.id();
+    let command = CommandLine::of_tokio(&cmd);
+    let dir = cmd.as_std().get_current_dir().map(Into::into);
+    let started = Instant::now();
+    // A failed call names what ran and what it printed, and points at its activity entry.
+    let failed = |status: std::process::ExitStatus, printed: &str| {
+        anyhow::Error::new(ProcessFailure::of_run(ActivityKind::Ai, command.clone(), dir.clone(), status, printed, started.elapsed(), activity)).context(format!("{} failed", backend.label()))
+    };
     let mut child = match cmd.spawn() {
         Ok(child) => child,
         Err(e) => {
@@ -120,14 +128,14 @@ pub async fn run_with_text(backend: &AiBackend, repo: &RepoRoot, prompt: &str, m
         Output::ClaudeStream => match result {
             Some(Ok(text)) => Ok(text),
             Some(Err(e)) => Err(anyhow!("claude error: {e}")),
-            None => bail!("{} failed ({status}): {}", backend.label(), tail(&stderr)),
+            None => Err(failed(status, &stderr)),
         },
         Output::LastMessageFile(file) => {
             let msg = std::fs::read_to_string(&file).unwrap_or_default();
             let _ = std::fs::remove_file(&file);
             if msg.trim().is_empty() {
                 if !status.success() {
-                    bail!("{} failed ({status}): {}", backend.label(), tail(&stderr));
+                    return Err(failed(status, &stderr));
                 }
                 return Ok(stdout);
             }
@@ -138,16 +146,11 @@ pub async fn run_with_text(backend: &AiBackend, repo: &RepoRoot, prompt: &str, m
                 let out = if stderr.trim().is_empty() { &stdout } else { &stderr };
                 if out.contains("No authentication information found") {
                     let path = super::resolve_program("copilot").map(|p| p.display().to_string()).unwrap_or_else(|| "copilot".into());
-                    bail!("GitHub Copilot CLI is not signed in. In a terminal, run `{path}` once and type /login (it remembers the login).");
+                    return Err(failed(status, out).context(format!("GitHub Copilot CLI is not signed in. In a terminal, run `{path}` once and type /login (it remembers the login).")));
                 }
-                bail!("{} failed ({status}): {}", backend.label(), tail(out));
+                return Err(failed(status, out));
             }
             Ok(stdout)
         }
     }
-}
-
-fn tail(s: &str) -> String {
-    let s = s.trim();
-    s.chars().rev().take(1500).collect::<Vec<_>>().into_iter().rev().collect()
 }

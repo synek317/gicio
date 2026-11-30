@@ -17,6 +17,6 @@ export async function rejectChange(id: string) {
     app.applySnapshot(snap);
     app.toast(skipped.length ? `Undone, except ${skipped.join(', ')}: edited again since, so left as it is.` : 'Undone. The files are back to how they were before.', skipped.length ? 'error' : 'info');
   } catch (e) {
-    app.toast(String(e), 'error');
+    app.fail(e);
   }
 }

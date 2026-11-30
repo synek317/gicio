@@ -1,3 +1,4 @@
+use crate::command_error::CommandError;
 use crate::jobs::{run_ai_job, JobKind};
 use crate::publish::err;
 use crate::state::AppState;
@@ -6,7 +7,7 @@ use gicio_core::git;
 use tauri::{AppHandle, State};
 
 #[tauri::command]
-pub async fn suggest_commit_message(app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
+pub async fn suggest_commit_message(app: AppHandle, state: State<'_, AppState>) -> Result<String, CommandError> {
     let (prompt, backend, repo) = {
         let s = state.session()?;
         let staged = git::staged_diff(&s.state.repo).map_err(err)?;

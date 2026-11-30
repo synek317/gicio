@@ -1,39 +1,29 @@
-use super::{BranchName, RequestTitle, Verdict, VerdictNote};
+use super::{BranchName, RequestTitle, ReviewNote};
 use crate::domain::CommitMessage;
 use serde::Deserialize;
 
-/// What the reviewer confirmed: either part may be left out.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct HandBack {
-    #[serde(default)]
-    pub changes: Option<ChangesPlan>,
-    #[serde(default)]
-    pub verdict: Option<VerdictPlan>,
-}
-
-/// Where the review copy's changes go, committed under `message`.
+/// How the reviewer wraps up the request's review, as confirmed in the app.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
-pub enum ChangesPlan {
-    /// Onto the request's own branch.
-    PushToSource { message: CommitMessage },
-    /// Onto a new branch, with a request of its own into the reviewed one.
-    #[serde(rename_all = "camelCase")]
+pub enum HandBack {
+    /// Approve the reviewed commit; changes in the review copy stay there.
+    Approve {
+        #[serde(default, deserialize_with = "blank_is_none")]
+        note: Option<ReviewNote>,
+    },
+    /// The review copy's changes as suggestions on the request's lines.
+    Suggest {
+        #[serde(default, deserialize_with = "blank_is_none")]
+        note: Option<ReviewNote>,
+    },
+    /// The review copy's changes committed on a new branch, with a request of their own into the
+    /// reviewed one, assigned to its author.
     NewRequest { message: CommitMessage, branch: BranchName, title: RequestTitle },
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct VerdictPlan {
-    pub verdict: Verdict,
-    #[serde(default, deserialize_with = "blank_is_none")]
-    pub note: Option<VerdictNote>,
-}
-
-fn blank_is_none<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<VerdictNote>, D::Error> {
+fn blank_is_none<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<ReviewNote>, D::Error> {
     let raw: Option<String> = Option::deserialize(d)?;
-    Ok(VerdictNote::optional(raw.as_deref()))
+    Ok(ReviewNote::optional(raw.as_deref()))
 }
 
 #[cfg(test)]
@@ -42,13 +32,11 @@ mod tests {
 
     #[test]
     fn reads_what_the_app_sends() {
-        let p: HandBack = serde_json::from_str(r#"{"changes":{"kind":"newRequest","message":"Fix","branch":"review/pr-1","title":"Fixes"},"verdict":{"verdict":"requestChanges","note":"  "}}"#).unwrap();
-        assert!(matches!(p.changes, Some(ChangesPlan::NewRequest { ref branch, .. }) if branch.as_str() == "review/pr-1"));
-        let v = p.verdict.unwrap();
-        assert_eq!(v.verdict, Verdict::RequestChanges);
-        assert!(v.note.is_none());
-        let p: HandBack = serde_json::from_str(r#"{"changes":{"kind":"pushToSource","message":"Fix"}}"#).unwrap();
-        assert!(p.verdict.is_none());
-        assert!(serde_json::from_str::<HandBack>(r#"{"changes":{"kind":"newRequest","message":"Fix","branch":"a b","title":"x"}}"#).is_err());
+        let p: HandBack = serde_json::from_str(r#"{"kind":"newRequest","message":"Fix","branch":"review/pr-1","title":"Fixes"}"#).unwrap();
+        assert!(matches!(p, HandBack::NewRequest { ref branch, .. } if branch.as_str() == "review/pr-1"));
+        assert!(matches!(serde_json::from_str(r#"{"kind":"approve","note":"  "}"#).unwrap(), HandBack::Approve { note: None }));
+        assert!(matches!(serde_json::from_str(r#"{"kind":"suggest"}"#).unwrap(), HandBack::Suggest { note: None }));
+        assert!(serde_json::from_str::<HandBack>(r#"{"kind":"newRequest","message":"Fix","branch":"a b","title":"x"}"#).is_err());
+        assert!(serde_json::from_str::<HandBack>(r#"{"kind":"requestChanges"}"#).is_err());
     }
 }

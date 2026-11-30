@@ -1,3 +1,4 @@
+use crate::command_error::CommandError;
 use crate::jobs::{run_added_ai_job, run_ai_job, JobId, JobKind, JobStatus};
 use crate::publish::publish;
 use crate::state::AppState;
@@ -11,7 +12,7 @@ use tauri::{AppHandle, Manager, State};
 
 /// Hands every issue left for later to the AI as one task (like submitting a GitHub review).
 #[tauri::command]
-pub fn resolve_later(app: AppHandle, state: State<'_, AppState>) -> Result<Snapshot, String> {
+pub fn resolve_later(app: AppHandle, state: State<'_, AppState>) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
     let later: Vec<&Thread> = s.state.threads.iter().filter(|t| t.status == ThreadStatus::Deferred && !t.busy).collect();
     if later.is_empty() {
@@ -48,7 +49,7 @@ pub fn resolve_later(app: AppHandle, state: State<'_, AppState>) -> Result<Snaps
                 }
             },
             Err(e) => {
-                let _ = s.push_message(&threads[0], Message::new(Author::System, MessageKind::Error, e.clone()));
+                let _ = s.push_message(&threads[0], Message::new(Author::System, MessageKind::Error, e.to_string()));
             }
         }
         let _ = s.refresh(Some((None, title.clone(), Some(threads[0].clone()))));
@@ -66,7 +67,7 @@ pub fn resolve_later(app: AppHandle, state: State<'_, AppState>) -> Result<Snaps
 }
 
 #[tauri::command]
-pub fn export_review(state: State<'_, AppState>) -> Result<String, String> {
+pub fn export_review(state: State<'_, AppState>) -> Result<String, CommandError> {
     Ok(export_markdown(&*state.session()?))
 }
 
@@ -82,7 +83,7 @@ pub enum ReviewScope {
 /// The AI reviews the whole change, one step, one file or selected lines and reports findings.
 /// Returns the job doing it, so the UI can offer to run it again when it fails.
 #[tauri::command]
-pub fn ai_review(app: AppHandle, state: State<'_, AppState>, scope: ReviewScope, focus: Option<String>) -> Result<JobId, String> {
+pub fn ai_review(app: AppHandle, state: State<'_, AppState>, scope: ReviewScope, focus: Option<String>) -> Result<JobId, CommandError> {
     let s = state.session()?;
     let (refs, title, focus): (Vec<HunkRef>, String, Option<String>) = match scope {
         ReviewScope::All => (s.files.iter().flat_map(|f| f.hunks.iter().map(HunkRef::of)).collect(), "AI review of the whole change".into(), focus),
@@ -134,7 +135,7 @@ pub fn ai_review(app: AppHandle, state: State<'_, AppState>, scope: ReviewScope,
 }
 
 #[tauri::command]
-pub fn set_findings_status(app: AppHandle, state: State<'_, AppState>, ids: Vec<FindingId>, status: FindingStatus) -> Result<Snapshot, String> {
+pub fn set_findings_status(app: AppHandle, state: State<'_, AppState>, ids: Vec<FindingId>, status: FindingStatus) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
     s.set_finding_status(&ids, status);
     Ok(publish(&app, &s))
@@ -142,7 +143,7 @@ pub fn set_findings_status(app: AppHandle, state: State<'_, AppState>, ids: Vec<
 
 /// Applies the code the AI suggested for a finding; the reviewer chose it, so it counts as accepted.
 #[tauri::command]
-pub fn apply_suggestion(app: AppHandle, state: State<'_, AppState>, id: FindingId, after: Option<ChunkId>) -> Result<Snapshot, String> {
+pub fn apply_suggestion(app: AppHandle, state: State<'_, AppState>, id: FindingId, after: Option<ChunkId>) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
     s.apply_suggestion(&id, after).map_err(|e| format!("{e:#}"))?;
     Ok(publish(&app, &s))
@@ -150,7 +151,7 @@ pub fn apply_suggestion(app: AppHandle, state: State<'_, AppState>, id: FindingI
 
 /// The AI fixes the given findings in the background; changes land at the end of the queue.
 #[tauri::command]
-pub fn fix_findings(app: AppHandle, state: State<'_, AppState>, ids: Vec<FindingId>) -> Result<Snapshot, String> {
+pub fn fix_findings(app: AppHandle, state: State<'_, AppState>, ids: Vec<FindingId>) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
     let findings = s.findings_by_id(&ids);
     if findings.is_empty() {

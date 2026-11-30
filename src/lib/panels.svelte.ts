@@ -41,7 +41,7 @@ export function panelColumn(side: PanelSide): string {
 }
 
 export function savePanels() {
-  settings.save($state.snapshot(settings.value)).catch((e) => app.toast(String(e), 'error'));
+  settings.save($state.snapshot(settings.value)).catch((e) => app.fail(e));
 }
 
 /** Resizes without saving, as dragging does this many times a second. */

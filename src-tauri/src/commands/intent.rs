@@ -1,3 +1,4 @@
+use crate::command_error::CommandError;
 use crate::jobs::{run_ai_job, JobKind};
 use crate::publish::{err, publish};
 use crate::state::AppState;
@@ -8,7 +9,7 @@ use tauri::{AppHandle, Manager, State};
 
 /// The reviewer's description of the task; `None` goes back to the commit messages, if any.
 #[tauri::command]
-pub fn set_intent(app: AppHandle, state: State<'_, AppState>, intent: Option<ChangeIntent>) -> Result<Snapshot, String> {
+pub fn set_intent(app: AppHandle, state: State<'_, AppState>, intent: Option<ChangeIntent>) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
     s.set_intent(intent).map_err(err)?;
     Ok(publish(&app, &s))
@@ -17,7 +18,7 @@ pub fn set_intent(app: AppHandle, state: State<'_, AppState>, intent: Option<Cha
 /// The AI compares the change with the task in the background. The result stays out if the review
 /// or its task is no longer the one that was checked by then.
 #[tauri::command]
-pub fn check_intent(app: AppHandle, state: State<'_, AppState>) -> Result<Snapshot, String> {
+pub fn check_intent(app: AppHandle, state: State<'_, AppState>) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
     if s.checking_intent {
         return Err("the change is already being checked".into());
@@ -60,7 +61,7 @@ pub fn check_intent(app: AppHandle, state: State<'_, AppState>) -> Result<Snapsh
 }
 
 #[tauri::command]
-pub fn set_requirement_status(app: AppHandle, state: State<'_, AppState>, ids: Vec<RequirementId>, status: RequirementStatus) -> Result<Snapshot, String> {
+pub fn set_requirement_status(app: AppHandle, state: State<'_, AppState>, ids: Vec<RequirementId>, status: RequirementStatus) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
     s.set_requirement_status(&ids, status);
     Ok(publish(&app, &s))
@@ -68,7 +69,7 @@ pub fn set_requirement_status(app: AppHandle, state: State<'_, AppState>, ids: V
 
 /// The AI finishes the given requirements in the background; its changes land at the end of the queue.
 #[tauri::command]
-pub fn implement_requirements(app: AppHandle, state: State<'_, AppState>, ids: Vec<RequirementId>) -> Result<Snapshot, String> {
+pub fn implement_requirements(app: AppHandle, state: State<'_, AppState>, ids: Vec<RequirementId>) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
     let requirements = s.requirements_by_id(&ids);
     if requirements.is_empty() {

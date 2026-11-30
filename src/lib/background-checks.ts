@@ -14,5 +14,5 @@ export function runBackgroundChecks(s: Snapshot) {
   if (!inTauri || !settings.value.prefs.autoChecks || !s.files.length || checked.has(key)) return;
   checked.add(key);
   const tools: Tool[] = [...(touchesRust(s.files) ? (['clippy'] as const) : []), ...(touchesCSharp(s.files) ? (['dotnetBuild'] as const) : [])];
-  for (const t of tools) api.runTool(t).then((msg) => app.toast(msg), (e) => app.toast(String(e), 'error'));
+  for (const t of tools) api.runTool(t).then((msg) => app.toast(msg), (e) => app.fail(e));
 }

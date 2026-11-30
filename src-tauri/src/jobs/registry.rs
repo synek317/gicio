@@ -1,3 +1,4 @@
+use crate::command_error::CommandError;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fmt;
@@ -51,6 +52,8 @@ pub struct JobInfo {
     pub title: String,
     pub thread: Option<String>,
     pub log: Vec<String>,
+    /// Why it failed, in full, for the failure's notice.
+    pub error: Option<CommandError>,
 }
 
 #[derive(Default)]
@@ -80,7 +83,7 @@ impl Jobs {
             let mut i = self.inner.lock().unwrap();
             i.next += 1;
             let id = JobId(format!("j{}", i.next));
-            i.list.push(JobInfo { id: id.clone(), kind, status, title, thread, log: Vec::new() });
+            i.list.push(JobInfo { id: id.clone(), kind, status, title, thread, log: Vec::new(), error: None });
             id
         };
         self.emit(app);
@@ -109,10 +112,13 @@ impl Jobs {
     }
 
     /// Ends the job with the status `res` calls for; a failure's reason becomes the last log line.
-    pub fn finish<T>(&self, app: &AppHandle, id: &JobId, res: &Result<T, String>) {
+    pub fn finish<T>(&self, app: &AppHandle, id: &JobId, res: &Result<T, CommandError>) {
         let status = super::simple::status_of(res);
         if let (JobStatus::Failed, Err(e)) = (status, res) {
-            self.log(app, id, e.clone());
+            if let Some(j) = self.inner.lock().unwrap().list.iter_mut().find(|j| &j.id == id) {
+                j.error = Some(e.clone());
+            }
+            self.log(app, id, e.to_string());
         }
         self.set_status(app, id, status);
     }

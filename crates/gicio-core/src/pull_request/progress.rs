@@ -18,7 +18,7 @@ pub fn adopt(review_copy: &RepoRoot, file: &ReviewFile) -> Result<()> {
     std::fs::create_dir_all(dir).with_context(|| format!("cannot create {}", dir.display()))?;
     if std::fs::rename(old.path(), file.path()).is_err() {
         std::fs::copy(old.path(), file.path()).with_context(|| format!("cannot move {} to {}", old.path().display(), file.path().display()))?;
-        std::fs::remove_file(old.path())?;
+        std::fs::remove_file(old.path()).with_context(|| format!("cannot remove {}", old.path().display()))?;
     }
     Ok(())
 }

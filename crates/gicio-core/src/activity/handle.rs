@@ -1,4 +1,4 @@
-use super::lines::tail_lines;
+use super::lines::shown_lines;
 use super::{journal, ActivityId, ActivityKind, CommandLine, Outcome};
 use std::fmt::Display;
 use std::io;
@@ -25,6 +25,10 @@ impl Activity {
     /// For tokio commands, about to be started.
     pub fn of_tokio(kind: ActivityKind, cmd: &tokio::process::Command) -> Self {
         Self::of_std(kind, cmd.as_std())
+    }
+
+    pub fn id(&self) -> ActivityId {
+        self.id
     }
 
     /// A line the program printed.
@@ -55,8 +59,7 @@ impl Activity {
         match result {
             Ok(out) if out.status.success() => self.succeeded(),
             Ok(out) => {
-                let shown = if out.stderr.iter().all(u8::is_ascii_whitespace) { &out.stdout } else { &out.stderr };
-                for line in tail_lines(shown) {
+                for line in shown_lines(out) {
                     self.output(&line);
                 }
                 self.failed(describe(out.status));

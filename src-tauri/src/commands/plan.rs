@@ -1,3 +1,4 @@
+use crate::command_error::CommandError;
 use crate::publish::{err, publish};
 use crate::jobs::{JobKind, JobStatus, Jobs};
 use crate::state::AppState;
@@ -16,7 +17,7 @@ struct PlanStart {
     extra: Vec<PlannedChunk>,
 }
 
-fn begin(app: &AppHandle, state: &AppState, replan: bool, steps: StepCount) -> Result<PlanStart, String> {
+fn begin(app: &AppHandle, state: &AppState, replan: bool, steps: StepCount) -> Result<PlanStart, CommandError> {
     let mut s = state.session()?;
     if s.planning {
         return Err("planning is already running".into());
@@ -64,7 +65,7 @@ fn skipped_step(skipped: &[HunkId]) -> PlannedChunk {
     }
 }
 
-async fn plan_and_apply(app: AppHandle, state: State<'_, AppState>, replan: bool, steps: StepCount) -> Result<Snapshot, String> {
+async fn plan_and_apply(app: AppHandle, state: State<'_, AppState>, replan: bool, steps: StepCount) -> Result<Snapshot, CommandError> {
     let PlanStart { req, keep, extra } = begin(&app, &state, replan, steps)?;
     let title = if replan { "Re-plan remaining steps" } else { "Plan review steps" };
     let job = state.jobs.add(&app, JobKind::Plan, title.into(), None, JobStatus::Running);
@@ -118,12 +119,12 @@ fn current(s: &Session, keep: &[Chunk]) -> Vec<Chunk> {
 }
 
 #[tauri::command]
-pub async fn plan_ai(app: AppHandle, state: State<'_, AppState>, steps: StepCount) -> Result<Snapshot, String> {
+pub async fn plan_ai(app: AppHandle, state: State<'_, AppState>, steps: StepCount) -> Result<Snapshot, CommandError> {
     plan_and_apply(app, state, false, steps).await
 }
 
 /// Re-plans only chunks the reviewer has not touched yet.
 #[tauri::command]
-pub async fn replan_ai(app: AppHandle, state: State<'_, AppState>, steps: StepCount) -> Result<Snapshot, String> {
+pub async fn replan_ai(app: AppHandle, state: State<'_, AppState>, steps: StepCount) -> Result<Snapshot, CommandError> {
     plan_and_apply(app, state, true, steps).await
 }

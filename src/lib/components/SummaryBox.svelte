@@ -13,7 +13,7 @@
   function generate(e: MouseEvent) {
     e.preventDefault();
     open = true;
-    api.summarize().catch((err) => app.toast(String(err), 'error'));
+    api.summarize().catch((err) => app.fail(err));
   }
 </script>
 

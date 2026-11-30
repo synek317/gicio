@@ -1,9 +1,9 @@
 //! Thin wrappers around the `git` CLI.
 
 use crate::domain::{CommitId, CommitMessage, FilePath, GitRef, RepoRoot, TreeId};
-use crate::activity::{self, ActivityKind};
+use crate::activity::{self, ActivityKind, Ran};
 use crate::process::sync_command;
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -12,11 +12,7 @@ use std::time::Duration;
 const SLOW: Duration = Duration::from_secs(1);
 
 pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<Vec<u8>> {
-    let out = activity::output_sync_if_slow(ActivityKind::Git, sync_command("git").arg("-C").arg(dir).args(args), SLOW).context("failed to run git")?;
-    if !out.status.success() {
-        bail!("git {}: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim());
-    }
-    Ok(out.stdout)
+    Ok(activity::output_sync_if_slow(ActivityKind::Git, sync_command("git").arg("-C").arg(dir).args(args), SLOW).and_then(Ran::success)?.stdout)
 }
 
 fn git_with_input(dir: &Path, args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
@@ -28,20 +24,13 @@ fn git_with_input(dir: &Path, args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
         child.stdin.take().ok_or_else(|| std::io::Error::other("no stdin"))?.write_all(input)?;
         child.wait_with_output()
     })
-    .context("failed to run git")?;
-    if !out.status.success() {
-        bail!("git {}: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim());
-    }
+    .and_then(Ran::success)?;
     Ok(out.stdout)
 }
 
 /// `git` with its own index file, so the real index (and what is staged) stays untouched.
 fn git_with_index(dir: &Path, index: &Path, args: &[&str]) -> Result<Vec<u8>> {
-    let out = activity::output_sync_if_slow(ActivityKind::Git, sync_command("git").arg("-C").arg(dir).args(args).env("GIT_INDEX_FILE", index), SLOW).context("failed to run git")?;
-    if !out.status.success() {
-        bail!("git {}: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim());
-    }
-    Ok(out.stdout)
+    Ok(activity::output_sync_if_slow(ActivityKind::Git, sync_command("git").arg("-C").arg(dir).args(args).env("GIT_INDEX_FILE", index), SLOW).and_then(Ran::success)?.stdout)
 }
 
 pub(crate) fn git_str(dir: &Path, args: &[&str]) -> Result<String> {
@@ -54,11 +43,7 @@ pub(crate) fn git_str(dir: &Path, args: &[&str]) -> Result<String> {
 pub(crate) fn git_network(dir: &Path, args: &[&str]) -> Result<Vec<u8>> {
     let mut cmd = sync_command("git");
     cmd.arg("-C").arg(dir).args(args).env("PATH", crate::ai::login_path()).env("GIT_TERMINAL_PROMPT", "0").stdin(std::process::Stdio::null());
-    let out = activity::output_sync(ActivityKind::Git, &mut cmd).context("failed to run git")?;
-    if !out.status.success() {
-        bail!("git {}: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim());
-    }
-    Ok(out.stdout)
+    Ok(activity::output_sync(ActivityKind::Git, &mut cmd).and_then(Ran::success)?.stdout)
 }
 
 pub fn toplevel(path: &Path) -> Result<RepoRoot> {

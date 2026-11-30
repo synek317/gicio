@@ -1,3 +1,4 @@
+use crate::command_error::CommandError;
 use crate::publish::{err, publish};
 use crate::state::AppState;
 use gicio_core::diff::FileDiff;
@@ -7,7 +8,7 @@ use tauri::{AppHandle, State};
 
 /// What one AI job changed: each file before it against right after it.
 #[tauri::command]
-pub fn change_diff(state: State<'_, AppState>, id: ChangeId) -> Result<Vec<FileDiff>, String> {
+pub fn change_diff(state: State<'_, AppState>, id: ChangeId) -> Result<Vec<FileDiff>, CommandError> {
     state.session()?.change_diff(&id).map_err(err)
 }
 
@@ -24,7 +25,7 @@ fn note(s: &mut Session, id: &ChangeId, body: String) {
 
 /// Keeps an AI change: the lines it wrote count as reviewed.
 #[tauri::command]
-pub fn accept_change(app: AppHandle, state: State<'_, AppState>, id: ChangeId) -> Result<Snapshot, String> {
+pub fn accept_change(app: AppHandle, state: State<'_, AppState>, id: ChangeId) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
     s.accept_change(&id).map_err(err)?;
     let files = s.change_files(&id);
@@ -34,7 +35,7 @@ pub fn accept_change(app: AppHandle, state: State<'_, AppState>, id: ChangeId) -
 
 /// Undoes an AI change; returns the files left alone because they were edited again since.
 #[tauri::command]
-pub fn reject_change(app: AppHandle, state: State<'_, AppState>, id: ChangeId) -> Result<(Snapshot, Vec<FilePath>), String> {
+pub fn reject_change(app: AppHandle, state: State<'_, AppState>, id: ChangeId) -> Result<(Snapshot, Vec<FilePath>), CommandError> {
     let mut s = state.session()?;
     let skipped = s.reject_change(&id).map_err(err)?;
     let files = s.change_files(&id);

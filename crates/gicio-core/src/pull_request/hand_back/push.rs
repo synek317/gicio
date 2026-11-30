@@ -1,6 +1,6 @@
-//! Pushing the review copy's commit to a branch: of the request's own project (through the remote
-//! the request was fetched from) or of a fork (same host, same kind of URL as that remote). Never
-//! forced: a branch that moved meanwhile rejects the push.
+//! Pushing the review copy's commit to a new branch: of the request's own project (through the
+//! remote the request was fetched from) or of another project on the same host (same kind of URL
+//! as that remote). A branch that is already there is never touched.
 
 use super::super::remote;
 use super::super::{ProjectPath, PullRequestUrl};
@@ -9,14 +9,7 @@ use crate::domain::RepoRoot;
 use crate::git;
 use anyhow::{bail, Context, Result};
 
-/// Whether the branch must already exist (the request's own) or must not (a new one).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BranchState {
-    Existing,
-    New,
-}
-
-pub fn push(root: &RepoRoot, pr: &PullRequestUrl, project: &ProjectPath, branch: &BranchName, state: BranchState) -> Result<()> {
+pub fn push_new_branch(root: &RepoRoot, pr: &PullRequestUrl, project: &ProjectPath, branch: &BranchName) -> Result<()> {
     let remote = remote::find(root, pr).with_context(|| format!("no git remote of {} points at {}", root.path().display(), pr.project_url()))?;
     let destination = if project.same_as(pr.project()) {
         remote.as_str().to_string()
@@ -26,11 +19,8 @@ pub fn push(root: &RepoRoot, pr: &PullRequestUrl, project: &ProjectPath, branch:
     };
     let target = branch.remote_ref();
     let listed = git::git_network(root.path(), &["ls-remote", &destination, &target]).with_context(|| format!("cannot reach {project}"))?;
-    let exists = !listed.is_empty();
-    match state {
-        BranchState::New if exists => bail!("{project} already has a branch {branch}: choose another name"),
-        BranchState::Existing if !exists => bail!("{project} no longer has the branch {branch}"),
-        _ => {}
+    if !listed.is_empty() {
+        bail!("{project} already has a branch {branch}: choose another name");
     }
     git::git_network(root.path(), &["push", "-q", &destination, &format!("HEAD:{target}")]).with_context(|| format!("cannot push to {branch} of {project}"))?;
     Ok(())
@@ -68,7 +58,7 @@ mod tests {
 
     /// A clone whose `origin` says github.com/o/r, rewritten by git to a local bare repository.
     #[test]
-    fn pushes_without_forcing_and_new_branches_must_be_new() {
+    fn pushes_new_branches_only() {
         let base = std::env::temp_dir().join(format!("gicio-test-push-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let (server, work) = (base.join("server.git"), base.join("work"));
@@ -82,24 +72,16 @@ mod tests {
         git(&work, &["remote", "add", "origin", "https://github.com/o/r.git"]);
         git(&work, &["commit", "-q", "--allow-empty", "-m", "pr"]);
         git(&work, &["push", "-q", "origin", "HEAD:refs/heads/feature"]);
+        let feature_tip = git(&server, &["rev-parse", "feature"]);
 
         let pr = PullRequestUrl::parse("https://github.com/o/r/pull/1").unwrap();
         let root = git::toplevel(&work).unwrap();
-        let project = pr.project().clone();
-        let feature = BranchName::new("feature").unwrap();
         git(&work, &["commit", "-q", "--allow-empty", "-m", "review"]);
-        push(&root, &pr, &project, &feature, BranchState::Existing).unwrap();
-        assert_eq!(git(&server, &["rev-parse", "feature"]), git(&work, &["rev-parse", "HEAD"]));
+        let err = push_new_branch(&root, &pr, pr.project(), &BranchName::new("feature").unwrap()).unwrap_err();
+        assert!(err.to_string().contains("already has"));
+        assert_eq!(git(&server, &["rev-parse", "feature"]), feature_tip, "an existing branch is left alone");
 
-        assert!(push(&root, &pr, &project, &feature, BranchState::New).unwrap_err().to_string().contains("already has"));
-        assert!(push(&root, &pr, &project, &BranchName::new("gone").unwrap(), BranchState::Existing).is_err());
-
-        // Someone else pushed meanwhile: the push is rejected, not forced.
-        git(&work, &["reset", "-q", "--hard", "HEAD~1"]);
-        git(&work, &["commit", "-q", "--allow-empty", "-m", "diverged"]);
-        assert!(push(&root, &pr, &project, &feature, BranchState::Existing).is_err());
-
-        push(&root, &pr, &project, &BranchName::new("review/pr-1").unwrap(), BranchState::New).unwrap();
+        push_new_branch(&root, &pr, pr.project(), &BranchName::new("review/pr-1").unwrap()).unwrap();
         assert_eq!(git(&server, &["rev-parse", "review/pr-1"]), git(&work, &["rev-parse", "HEAD"]));
         std::fs::remove_dir_all(&base).unwrap();
     }

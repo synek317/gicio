@@ -40,7 +40,7 @@
       }
       close();
     } catch (e) {
-      app.toast(String(e), 'error');
+      app.fail(e);
     } finally {
       busy = false;
     }

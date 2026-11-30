@@ -32,8 +32,9 @@ export function retryOf(job: JobInfo, jobs: JobInfo[]): Retry | undefined {
 export function updateJobs(jobs: JobInfo[]) {
   for (const j of jobs) {
     if (j.status !== 'failed' || !announced.delete(j.id)) continue;
-    const reason = j.log.at(-1);
-    app.toast(`${j.title} failed${reason ? `: ${reason}` : '.'}`, 'error', 15000, byJob.get(j.id));
+    const retry = byJob.get(j.id);
+    if (j.error) app.fail(j.error, { prefix: `${j.title} failed`, retry });
+    else app.toast(`${j.title} failed${j.log.at(-1) ? `: ${j.log.at(-1)}` : '.'}`, 'error', 15000, retry);
   }
   app.jobs = jobs;
 }

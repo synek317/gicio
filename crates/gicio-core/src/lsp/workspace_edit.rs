@@ -113,13 +113,13 @@ pub fn apply(ops: &[FileOp]) -> Result<()> {
         match op {
             FileOp::Edit { path, edits } => {
                 let text = std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
-                std::fs::write(path, apply_text_edits(&text, edits))?;
+                std::fs::write(path, apply_text_edits(&text, edits)).with_context(|| format!("cannot write {}", path.display()))?;
             }
             FileOp::Rename { from, to } => {
                 if to.exists() {
                     bail!("{} already exists", to.display());
                 }
-                std::fs::rename(from, to)?;
+                std::fs::rename(from, to).with_context(|| format!("cannot rename {} to {}", from.display(), to.display()))?;
             }
         }
     }

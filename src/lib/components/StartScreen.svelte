@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { toAppError, type AppError } from '../app-error';
+  import InlineError from './InlineError.svelte';
   import { onMount } from 'svelte';
   import { open } from '@tauri-apps/plugin-dialog';
   import { api, inTauri } from '../api';
@@ -15,6 +17,7 @@
   const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
   import { macTitleBar } from '../title-bar';
   import ActivityLogButton from './ActivityLogButton.svelte';
+  import { storedSessions } from '../stored-sessions.svelte';
   import IntentField from './IntentField.svelte';
   import ReviewOptions from './ReviewOptions.svelte';
 
@@ -33,7 +36,7 @@
   let remember = $state(false);
   const noAi = $derived(form.kind === 'none');
   let opening = $state(false);
-  let error = $state('');
+  let error = $state<AppError | null>(null);
   /** The window is fitted to the card, which keeps one size whatever is picked. */
   let card: HTMLElement | undefined = $state();
   $effect(() => {
@@ -63,7 +66,7 @@
       options.scope = 'since';
       options.base = args.since;
     }
-    if (args.warning) error = args.warning;
+    if (args.warning) error = toAppError(args.warning);
     if ((args.repo || args.pullRequest) && args.start) start();
   });
 
@@ -82,7 +85,7 @@
   }
 
   async function start() {
-    error = '';
+    error = null;
     opening = true;
     try {
       if (recent.repo) recent.recent = [recent.repo, ...recent.recent.filter((r) => r !== recent.repo)].slice(0, 8);
@@ -93,7 +96,7 @@
       if (isPr) await openPullRequest(prUrl, [recent.repo, ...recent.recent].filter(Boolean), $state.snapshot(options), form, intent, fresh);
       else await openReview(recent.repo, options, form, intent, fresh);
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      error = toAppError(e);
     } finally {
       opening = false;
     }
@@ -108,7 +111,7 @@
 
 <div class="start" class:in-window={inTauri}>
   <div class="start-card" class:mac-titlebar={macTitleBar} bind:this={card}>
-    <div class="row"><h1>gicio</h1><span class="spacer"></span><ActivityLogButton /><button class="ghost" onclick={() => (settings.open = true)} title="Settings">⚙ Settings</button></div>
+    <div class="row"><h1>gicio</h1><span class="spacer"></span><ActivityLogButton /><button class="ghost small" onclick={() => storedSessions.show()} title="Kept reviews and clones, their disk usage, and cleaning up">Sessions</button><button class="ghost" onclick={() => (settings.open = true)} title="Settings">⚙ Settings</button></div>
 
     <div class="start-body">
       <div class="form-rows">
@@ -142,7 +145,7 @@
         </div>
       </div>
 
-      {#if error}<div class="error">{error}</div>{/if}
+      {#if error}<div class="error"><InlineError {error} /></div>{/if}
     </div>
     <footer class="start-foot">
       <label class="toggle" title="Use these choices (everything except the repository and the description) for new reviews.">

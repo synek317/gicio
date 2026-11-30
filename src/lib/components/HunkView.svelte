@@ -20,6 +20,7 @@
   const editing = $derived(app.editing?.hunk === hunk.id);
   const prog = $derived(hunkProgress(hunk, app.marks));
   const keys = $derived(changedKeys(hunk));
+  const shownChanged = $derived((siblings.length ? siblings : [hunk]).reduce((n, h) => n + changedKeys(h).length, 0));
   const status = $derived(app.files.get(hunk.path)?.status);
   // A file with only one side gets the full width even in the side-by-side layout.
   const split = $derived(app.layout === 'split' && !isOneSided(app.files.get(hunk.path)?.hunks ?? [hunk]));
@@ -127,15 +128,15 @@
     <div class="rows split">
       {#each splitRows(shown) as row, i (i)}
         <div class="srow">
-          <LineCell cell={row.left} path={hunk.path} />
-          <LineCell cell={row.right} path={hunk.path} />
+          <LineCell cell={row.left} path={hunk.path} {shownChanged} />
+          <LineCell cell={row.right} path={hunk.path} {shownChanged} />
         </div>
       {/each}
     </div>
   {:else}
     <div class="rows unified">
       {#each unifiedRows(shown) as row, i (i)}
-        <LineCell cell={row.cell} path={hunk.path} oldNo={row.oldNo} newNo={row.newNo} unified />
+        <LineCell cell={row.cell} path={hunk.path} oldNo={row.oldNo} newNo={row.newNo} unified {shownChanged} />
       {/each}
     </div>
   {/if}

@@ -13,7 +13,7 @@
     try {
       value = await api.readFile(path);
     } catch (e) {
-      app.toast(String(e), 'error');
+      app.fail(e);
     }
   }
 </script>

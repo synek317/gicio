@@ -31,7 +31,7 @@
       app.editorDirty = false;
       app.toast('Saved. Lines you wrote count as accepted.');
     } catch (e) {
-      app.toast(String(e), 'error');
+      app.fail(e);
     } finally {
       saving = false;
     }

@@ -1,9 +1,11 @@
+mod command_error;
 mod commands;
 mod dock_icon;
 mod jobs;
 mod launch;
 mod publish;
 mod settings;
+mod settings_file;
 mod state;
 mod watch;
 
@@ -34,6 +36,7 @@ pub fn run() {
             commands::pull_request::post_to_pull_request,
             commands::pull_request::pull_request_hand_back_info,
             commands::pull_request::hand_back_pull_request,
+            commands::pull_request::suggest_review_commit_message,
             commands::session::file_texts,
             commands::session::read_file,
             commands::session::reset_review,
@@ -92,6 +95,9 @@ pub fn run() {
             commands::search::search_project,
             commands::activity::activity_log,
             commands::activity::clear_activity_log,
+            commands::stored::list_stored,
+            commands::stored::delete_stored,
+            commands::stored::pull_request_states,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

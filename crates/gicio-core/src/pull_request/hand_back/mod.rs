@@ -1,31 +1,32 @@
-//! Wrapping up the review of a request on the forge: the verdict (approve, request changes, or a
-//! comment) and what to do with changes made in the review copy (push them to the request's own
-//! branch, or to a new branch with a request of its own into the reviewed one). Everything here
-//! acts on the forge, so the app asks the reviewer to confirm before calling it.
+//! Wrapping up the review of a request on the forge, in one of three ways: approve it (changes in
+//! the review copy stay there), hand the review copy's changes to the author as suggestions on the
+//! request's lines, or commit them on a new branch with a request of their own into the reviewed
+//! one. Everything here acts on the forge, so the app asks the reviewer to confirm first.
 
 mod api_path;
+mod approve;
 mod branch_name;
 mod follow_up;
 mod local_changes;
 mod plan;
+mod post_suggestions;
 mod push;
+mod request_details;
 mod request_title;
-mod source_branch;
-mod verdict;
-mod verdict_note;
+mod review_note;
+mod suggestions;
+mod unified;
 
 pub use branch_name::BranchName;
 pub use local_changes::{LocalChange, LocalChangeKind};
-pub use plan::{ChangesPlan, HandBack, VerdictPlan};
+pub use plan::HandBack;
+pub use request_details::{RequestAuthor, RequestDetails};
 pub use request_title::RequestTitle;
-pub use source_branch::SourceBranch;
-pub use verdict::Verdict;
-pub use verdict_note::VerdictNote;
+pub use review_note::ReviewNote;
 
 use super::PullRequestUrl;
-use crate::domain::RepoRoot;
+use crate::domain::{CommitId, CommitMessage, RepoRoot};
 use anyhow::{bail, Result};
-use push::BranchState;
 use serde::Serialize;
 
 /// What the wrap-up dialog shows before the reviewer chooses.
@@ -35,86 +36,93 @@ pub struct HandBackInfo {
     /// `PR #12` or `MR !12`.
     pub label: String,
     pub forge: super::Forge,
-    /// What would be committed.
+    /// What the reviewer (or the AI) changed in the review copy.
     pub changes: Vec<LocalChange>,
-    /// The request's branch, when the forge's CLI could tell it.
-    pub source: Option<SourceBranch>,
+    /// The request as the forge's CLI tells it.
+    pub details: Option<RequestDetails>,
     /// Why it could not.
-    pub source_error: Option<String>,
+    pub details_error: Option<String>,
+    /// The request has commits the review copy does not show.
+    pub stale: bool,
     /// A name for a new branch with the reviewer's changes.
     pub suggested_branch: BranchName,
 }
 
 pub fn info(root: &RepoRoot, pr: &PullRequestUrl) -> Result<HandBackInfo> {
     let changes = local_changes::list(root)?;
-    let (source, source_error) = match source_branch::fetch(pr) {
-        Ok(s) => (Some(s), None),
+    let head = local_changes::head(root)?;
+    let (details, details_error) = match request_details::fetch(pr) {
+        Ok(d) => (Some(d), None),
         Err(e) => (None, Some(format!("{e:#}"))),
     };
+    let stale = details.as_ref().is_some_and(|d| d.head != head);
     let suggested_branch = BranchName::new(&format!("review/{}-{}", pr.forge().tag(), pr.number()))?;
-    Ok(HandBackInfo { label: pr.label(), forge: pr.forge(), changes, source, source_error, suggested_branch })
+    Ok(HandBackInfo { label: pr.label(), forge: pr.forge(), changes, details, details_error, stale, suggested_branch })
 }
 
-/// Does what the reviewer confirmed, changes first (so a verdict can cover them); returns what
-/// happened. When a step fails, the error says which steps were done before it.
-pub fn run(root: &RepoRoot, pr: &PullRequestUrl, plan: &HandBack) -> Result<Vec<String>> {
-    let mut done = Vec::new();
-    match run_steps(root, pr, plan, &mut done) {
-        Ok(()) => Ok(done),
-        Err(e) if done.is_empty() => Err(e),
-        Err(e) => bail!("{}. But then: {e:#}", done.join(". ")),
+/// The review copy's changes as one diff, for the AI to write a commit message from.
+pub fn changes_diff(root: &RepoRoot) -> Result<String> {
+    unified::all(root, &local_changes::head(root)?, &local_changes::list(root)?)
+}
+
+/// What happened, step by step, and the new request's address when one was opened.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HandedBack {
+    pub done: Vec<String>,
+    pub link: Option<String>,
+}
+
+/// Does what the reviewer confirmed. When a step fails after others, the error says what was done.
+pub fn run(root: &RepoRoot, pr: &PullRequestUrl, plan: &HandBack) -> Result<HandedBack> {
+    let details = request_details::fetch(pr)?;
+    let head = local_changes::head(root)?;
+    if !details.open {
+        bail!("{} is no longer open", pr.label());
+    }
+    match plan {
+        HandBack::Approve { note } => {
+            ensure_current(pr, &details, &head)?;
+            Ok(HandedBack { done: vec![approve::approve(pr, note.as_ref(), &head)?], link: None })
+        }
+        HandBack::Suggest { note } => {
+            ensure_current(pr, &details, &head)?;
+            Ok(HandedBack { done: post_suggestions::post(root, pr, note.as_ref(), &head)?, link: None })
+        }
+        HandBack::NewRequest { message, branch, title } => new_request(root, pr, &details, message, branch, title),
     }
 }
 
-fn run_steps(root: &RepoRoot, pr: &PullRequestUrl, plan: &HandBack, done: &mut Vec<String>) -> Result<()> {
-    let mut head = local_changes::head(root)?;
-    if let Some(changes) = &plan.changes {
-        head = hand_back_changes(root, pr, changes, done)?.unwrap_or(head);
-    }
-    if let Some(v) = &plan.verdict {
-        done.push(verdict::submit(pr, v.verdict, v.note.as_ref(), &head)?);
+/// Approving or commenting on lines only makes sense for the commit that was reviewed.
+fn ensure_current(pr: &PullRequestUrl, details: &RequestDetails, head: &CommitId) -> Result<()> {
+    if &details.head != head {
+        bail!("{} has commits this review does not show: open its URL again to update the review first", pr.label());
     }
     Ok(())
 }
 
-/// Commits and pushes the review copy's changes; returns the request's new latest commit when they
-/// went to its own branch.
-fn hand_back_changes(root: &RepoRoot, pr: &PullRequestUrl, plan: &ChangesPlan, done: &mut Vec<String>) -> Result<Option<crate::domain::CommitId>> {
+fn new_request(root: &RepoRoot, pr: &PullRequestUrl, details: &RequestDetails, message: &CommitMessage, branch: &BranchName, title: &RequestTitle) -> Result<HandedBack> {
+    if details.fork {
+        bail!("{} comes from a fork, so a request into its branch would have to be opened in that fork", pr.label());
+    }
     if local_changes::list(root)?.is_empty() {
         bail!("the review copy has no changes to commit");
     }
-    let source = source_branch::fetch(pr)?;
-    if !source.open {
-        bail!("{} is no longer open", pr.label());
-    }
     let reviewed = local_changes::head(root)?;
-    let short = |c: &crate::domain::CommitId| c.as_str().chars().take(8).collect::<String>();
-    match plan {
-        ChangesPlan::PushToSource { message } => {
-            if !source.writable {
-                bail!("{} comes from a fork whose author does not allow others to push to it: push to a new branch instead", pr.label());
-            }
-            let commit = local_changes::commit_all(root, message)?;
-            if let Err(e) = push::push(root, pr, &source.project, &source.branch, BranchState::Existing) {
-                local_changes::uncommit(root, &reviewed)?;
-                return Err(e);
-            }
-            done.push(format!("Pushed {} to {} of {}", short(&commit), source.branch, source.project));
-            Ok(Some(commit))
-        }
-        ChangesPlan::NewRequest { message, branch, title } => {
-            if source.fork {
-                bail!("{} comes from a fork, so a request into its branch would have to be opened in that fork; push to the request's branch instead, or open it there yourself", pr.label());
-            }
-            let commit = local_changes::commit_all(root, message)?;
-            if let Err(e) = push::push(root, pr, pr.project(), branch, BranchState::New) {
-                local_changes::uncommit(root, &reviewed)?;
-                return Err(e);
-            }
-            done.push(format!("Pushed {} to the new branch {branch}", short(&commit)));
-            let url = follow_up::open(pr, branch, &source.branch, title)?;
-            done.push(format!("Opened {url} into {}", source.branch));
-            Ok(None)
-        }
+    let commit = local_changes::commit_all(root, message)?;
+    if let Err(e) = push::push_new_branch(root, pr, pr.project(), branch) {
+        local_changes::uncommit(root, &reviewed)?;
+        return Err(e);
     }
+    let mut done = vec![format!("Committed {} and pushed it to the new branch {branch}", commit.short())];
+    let opened = match follow_up::open(pr, branch, &details.branch, title, &details.author) {
+        Ok(o) => o,
+        Err(e) => bail!("{}. But opening the request failed: {e:#}", done[0]),
+    };
+    done.push(format!("Opened {} into {}", opened.url, details.branch));
+    match opened.unassigned {
+        None => done.push(format!("Assigned it to {}", details.author.username)),
+        Some(e) => done.push(format!("Could not assign it to {}: {e}", details.author.username)),
+    }
+    Ok(HandedBack { done, link: Some(opened.url) })
 }

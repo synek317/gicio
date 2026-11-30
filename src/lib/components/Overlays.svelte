@@ -2,6 +2,8 @@
   import { activityLog } from '../activity-log.svelte';
   import { settings } from '../app-settings.svelte';
   import ActivityLog from './ActivityLog.svelte';
+  import SessionsView from './SessionsView.svelte';
+  import { storedSessions } from '../stored-sessions.svelte';
   import SettingsModal from './SettingsModal.svelte';
   import BlankLinesPrompt from './BlankLinesPrompt.svelte';
   import RenameDialog from './RenameDialog.svelte';
@@ -20,7 +22,7 @@
   import { untrack } from 'svelte';
 
   /** A dialog opened (e.g. by a shortcut) closes the context menu, which would else sit over it. */
-  const dialogOpen = $derived(settings.open || !!app.blankPrompt || !!app.rename || lspPromptShown() || app.showFinish || app.reviewSettingsOpen || app.descriptionOpen || palette.open);
+  const dialogOpen = $derived(settings.open || storedSessions.open || !!app.blankPrompt || !!app.rename || lspPromptShown() || app.showFinish || app.reviewSettingsOpen || app.descriptionOpen || palette.open);
   $effect(() => {
     if (dialogOpen) untrack(() => (app.menu = null));
   });
@@ -42,6 +44,7 @@
 {#if activityLog.open}<ActivityLog />{/if}
 
 {#if settings.open}<SettingsModal />{/if}
+{#if storedSessions.open}<SessionsView />{/if}
 {#if app.blankPrompt}<BlankLinesPrompt />{/if}
 {#if app.rename}<RenameDialog />{/if}
 {#if lspPromptShown()}<LspPrompt />{/if}

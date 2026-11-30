@@ -104,7 +104,7 @@ pub(super) fn end(id: ActivityId, outcome: Outcome) {
 }
 
 /// A run that already ended, `took_ms` long, with its output.
-pub(super) fn record(kind: ActivityKind, command: CommandLine, dir: Option<PathBuf>, took_ms: u64, outcome: Outcome, output: Vec<String>) {
+pub(super) fn record(kind: ActivityKind, command: CommandLine, dir: Option<PathBuf>, took_ms: u64, outcome: Outcome, output: Vec<String>) -> ActivityId {
     let ended = UnixMillis::now();
     let id = change(|j| {
         let mut entry = new_entry(j, kind, command, dir, ended.earlier_by(took_ms));
@@ -117,6 +117,7 @@ pub(super) fn record(kind: ActivityKind, command: CommandLine, dir: Option<PathB
     for line in output {
         append(id, &line);
     }
+    id
 }
 
 #[cfg(test)]

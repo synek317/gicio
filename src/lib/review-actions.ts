@@ -10,7 +10,7 @@ export async function reviewWithAi(scope: ReviewScope, focus: string | null = nu
     retryJob(job, () => reviewWithAi(scope, focus));
     app.toast('AI review started. Findings will appear next to the code and in To do.');
   } catch (e) {
-    app.toast(String(e), 'error');
+    app.fail(e);
   }
 }
 
@@ -24,7 +24,7 @@ export async function runTool(tool: Tool) {
     const msg = await api.runTool(tool);
     app.toast(msg);
   } catch (e) {
-    app.toast(String(e), 'error');
+    app.fail(e);
   }
 }
 
@@ -43,7 +43,7 @@ export async function exportReview() {
     }
     app.toast('Review copied to the clipboard as markdown.');
   } catch (e) {
-    app.toast(String(e), 'error');
+    app.fail(e);
   }
 }
 

@@ -11,6 +11,7 @@ pub fn publish(app: &AppHandle, session: &Session) -> Snapshot {
     snap
 }
 
-pub fn err(e: impl std::fmt::Display) -> String {
-    format!("{e:#}")
+/// For `map_err`: any error the commands meet, as the window gets it.
+pub fn err(e: impl Into<crate::command_error::CommandError>) -> crate::command_error::CommandError {
+    e.into()
 }

@@ -1,3 +1,4 @@
+use crate::command_error::CommandError;
 use crate::publish::{err, publish};
 use crate::state::AppState;
 use gicio_core::domain::CommitMessage;
@@ -18,19 +19,19 @@ pub enum FinishAction {
 
 /// Stages exactly the accepted lines, whatever the stage mode (e.g. before suggesting a message).
 #[tauri::command]
-pub fn stage_accepted(state: State<'_, AppState>) -> Result<(), String> {
+pub fn stage_accepted(state: State<'_, AppState>) -> Result<(), CommandError> {
     state.session()?.stage_accepted().map_err(err)
 }
 
 /// Message of the last commit, to start an amend from.
 #[tauri::command]
-pub fn last_commit_message(state: State<'_, AppState>) -> Result<String, String> {
+pub fn last_commit_message(state: State<'_, AppState>) -> Result<String, CommandError> {
     git::head_message(&state.session()?.state.repo).map_err(err)
 }
 
 /// Applies `action` to the accepted changes; returns what happened, for the reviewer.
 #[tauri::command]
-pub fn finish_review(app: AppHandle, state: State<'_, AppState>, action: FinishAction, message: Option<CommitMessage>) -> Result<(String, Snapshot), String> {
+pub fn finish_review(app: AppHandle, state: State<'_, AppState>, action: FinishAction, message: Option<CommitMessage>) -> Result<(String, Snapshot), CommandError> {
     let mut s = state.session()?;
     let needs_message = || message.as_ref().ok_or("a commit message is required");
     let done = match action {

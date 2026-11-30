@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { toAppError, type AppError } from '../app-error';
+  import InlineError from './InlineError.svelte';
   import { onMount } from 'svelte';
   import { currentChunkId } from '../actions';
   import { api } from '../api';
@@ -9,7 +11,7 @@
   const r = $derived(app.rename!);
   let name = $state('');
   let original = $state('');
-  let error = $state('');
+  let error = $state<AppError | null>(null);
   let busy = $state(false);
   let keep = $state(settings.value.prefs.renameAccepted !== 'review');
   let dontAsk = $state(false);
@@ -19,13 +21,13 @@
   onMount(async () => {
     try {
       const current = await api.lspPrepareRename(r.path, r.line - 1, r.character);
-      if (!current) error = 'There is nothing to rename here.';
+      if (!current) error = toAppError('There is nothing to rename here.');
       else {
         name = original = current;
         requestAnimationFrame(() => input?.select());
       }
     } catch (e) {
-      error = String(e);
+      error = toAppError(e);
     }
   });
 
@@ -33,9 +35,9 @@
 
   async function rename() {
     if (!name.trim() || name === original || busy) return;
-    if (app.editorDirty) return (error = 'Save or discard your edits in the open file first.');
+    if (app.editorDirty) return (error = toAppError('Save or discard your edits in the open file first.'));
     busy = true;
-    error = '';
+    error = null;
     try {
       if (ask && dontAsk) await settings.save({ ...settings.value, prefs: { ...settings.value.prefs, renameAccepted: keep ? 'keep' : 'review' } });
       const res = await api.lspRename(r.path, r.line - 1, r.character, name.trim(), keep, currentChunkId());
@@ -43,7 +45,7 @@
       app.toast(`Renamed ${original} → ${name.trim()}: ${res.edits} change(s) in ${res.files} file(s).`);
       close();
     } catch (e) {
-      error = String(e);
+      error = toAppError(e);
     } finally {
       busy = false;
     }
@@ -68,7 +70,7 @@
     {:else}
       <p class="muted small">Lines you had already accepted {keep ? 'stay accepted' : 'need another look'} (Settings → Preferences).</p>
     {/if}
-    {#if error}<div class="error">{error}</div>{/if}
+    {#if error}<div class="error"><InlineError {error} /></div>{/if}
     <div class="row"><span class="spacer"></span><button onclick={close}>Cancel</button><button class="primary" disabled={!original || busy || !name.trim() || name === original} onclick={rename}>{busy ? 'Renaming…' : 'Rename'} <kbd>↵</kbd></button></div>
   </div>
 </div>

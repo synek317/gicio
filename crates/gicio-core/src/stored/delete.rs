@@ -60,19 +60,17 @@ fn delete_item(roots: &StorageRoots, item: &StoredItem, accept_unsaved: bool) ->
     if item.open {
         bail!("it is the review open in gicio now");
     }
+    if item.kind == ItemKind::Clone
+        && let Some(copy) = item.dir.as_deref().map(review_copies_of).unwrap_or_default().first()
+    {
+        bail!("review copies made from it are still there ({}); delete them first", copy.display());
+    }
     if item.unsaved.any() && !accept_unsaved {
         bail!("it has work that is not saved anywhere else; look at it again before deleting");
     }
     match item.kind {
         ItemKind::Local => item.paths.iter().try_for_each(|p| Removal::review_file(p)?.remove()),
-        ItemKind::Request => item.paths.iter().try_for_each(|p| delete_owned(roots, p)),
-        ItemKind::Clone => {
-            let users = item.dir.as_deref().map(review_copies_of).unwrap_or_default();
-            if let Some(copy) = users.first() {
-                bail!("review copies made from it are still there ({}); delete them first", copy.display());
-            }
-            item.paths.iter().try_for_each(|p| delete_owned(roots, p))
-        }
+        ItemKind::Request | ItemKind::Clone => item.paths.iter().try_for_each(|p| delete_owned(roots, p)),
     }
 }
 
@@ -119,6 +117,8 @@ mod tests {
         std::fs::create_dir_all(&theirs).unwrap();
         git(&theirs, &["init", "-q"]);
         git(&theirs, &["commit", "-q", "--allow-empty", "-m", "x"]);
+        // As if fetched: a remote has the commit, so the clone holds nothing of its own.
+        git(&theirs, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
         git(&theirs, &["worktree", "add", "-q", "--detach", gicio.join("gitlab.com/g/p@mr-2").to_str().unwrap()]);
         (base.clone(), StorageRoots::new(GicioHome::in_home(&base).unwrap(), None), mine)
     }

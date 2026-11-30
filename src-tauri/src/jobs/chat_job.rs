@@ -1,5 +1,6 @@
+use crate::command_error::CommandError;
 use super::{JobKind, JobStatus, Jobs};
-use crate::publish::{err, publish};
+use crate::publish::publish;
 use crate::state::AppState;
 use gicio_core::ai::{self, AccessMode};
 use gicio_core::review::{Author, Message, MessageKind};
@@ -20,7 +21,7 @@ pub fn spawn_chat_job(app: AppHandle, req: ChatRequest, title: String) {
     tauri::async_runtime::spawn(async move {
         let state = app.state::<AppState>();
         let extra = state.settings.instructions();
-        let prepared = (|| -> Result<_, String> {
+        let prepared = (|| -> Result<_, CommandError> {
             let mut s = state.session()?;
             let (prompt, mode) = match req {
                 ChatRequest::Summary => {
@@ -39,8 +40,7 @@ pub fn spawn_chat_job(app: AppHandle, req: ChatRequest, title: String) {
         let (backend, repo, prompt, mode) = match prepared {
             Ok(p) => p,
             Err(e) => {
-                state.jobs.log(&app, &job, e);
-                return state.jobs.set_status(&app, &job, JobStatus::Failed);
+                return state.jobs.finish(&app, &job, &Err::<(), _>(e));
             }
         };
         // What the working tree looked like, to show (and undo) what this answer changed.
@@ -55,7 +55,7 @@ pub fn spawn_chat_job(app: AppHandle, req: ChatRequest, title: String) {
         if let Ok(mut s) = state.session() {
             let msg = match answer {
                 Ok(text) => Message::new(Author::Ai { backend: backend.label() }, MessageKind::Text, text.trim()),
-                Err(e) => Message::new(Author::System, MessageKind::Error, err(e)),
+                Err(e) => Message::new(Author::System, MessageKind::Error, format!("{e:#}")),
             };
             match req {
                 ChatRequest::Summary => {

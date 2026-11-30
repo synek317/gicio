@@ -1,9 +1,17 @@
 <script lang="ts">
   import { formatDuration, KIND_LABEL, type ActivityEntry } from '../activity-log.svelte';
 
-  let { entry, now }: { entry: ActivityEntry; now: number } = $props();
+  let { entry, now, focused = false }: { entry: ActivityEntry; now: number; focused?: boolean } = $props();
   let open = $state(false);
   let pre: HTMLElement | undefined = $state();
+  let item: HTMLElement | undefined = $state();
+
+  // The run an error pointed at: expanded and in view.
+  $effect(() => {
+    if (!focused) return;
+    open = true;
+    item?.scrollIntoView({ block: 'nearest' });
+  });
 
   const phase = $derived(entry.outcome.state);
   const took = $derived(formatDuration((entry.ended ?? now) - entry.started));
@@ -16,7 +24,7 @@
   });
 </script>
 
-<li class="entry st-{phase}">
+<li class="entry st-{phase}" class:focused bind:this={item}>
   <button class="head" onclick={() => (open = !open)} aria-expanded={open} title={entry.command}>
     <span class="mark">{#if phase === 'running'}<span class="spinner"></span>{:else if phase === 'succeeded'}✓{:else if phase === 'failed'}✕{:else}■{/if}</span>
     <span class="kind">{KIND_LABEL[entry.kind]}</span>
@@ -40,6 +48,7 @@
 
 <style>
   .entry { border-bottom: 1px solid var(--border); }
+  .entry.focused { box-shadow: inset 3px 0 0 var(--accent); background: var(--sel); }
   .head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; border: none; border-radius: 0; background: none; text-align: left; }
   .head:hover:not(:disabled) { background: var(--bg2); }
   .mark { flex: none; width: 14px; text-align: center; font-size: 12px; }

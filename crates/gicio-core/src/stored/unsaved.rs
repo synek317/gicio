@@ -59,7 +59,8 @@ fn local_commits(dir: &Path) -> Option<usize> {
 /// version of the request, or taking a commit back.
 fn last_checkout(dir: &Path) -> Option<String> {
     let log = git::git_str(dir, &["reflog", "--format=%H%x09%gs", "HEAD"]).ok()?;
-    log.lines().filter_map(|l| l.split_once('\t')).find(|(_, subject)| !subject.starts_with("commit")).map(|(hash, _)| hash.to_string())
+    // Trimmed output may lose the tab of an entry without a subject (creating the copy).
+    log.lines().map(|l| l.split_once('\t').unwrap_or((l, ""))).find(|(_, subject)| !subject.starts_with("commit")).map(|(hash, _)| hash.to_string())
 }
 
 fn count(dir: &Path, args: &[&str]) -> Option<usize> {

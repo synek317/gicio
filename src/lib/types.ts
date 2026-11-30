@@ -1,3 +1,5 @@
+import type { CommandErrorPayload } from './app-error';
+
 export type Side = 'old' | 'new';
 export type LineKind = 'context' | 'added' | 'removed';
 export type FileStatus = 'added' | 'modified' | 'deleted' | 'renamed';
@@ -36,7 +38,8 @@ export interface AiBackend { engine: Engine; model: string | null; effort: Effor
 export interface InstructionFile { path: string; kind: string; skill: [string, string] | null; native: boolean }
 export type JobKind = 'ask' | 'plan' | 'chat' | 'summary' | 'review' | 'aiReview' | 'intentCheck' | 'fix' | 'commit' | 'tool';
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
-export interface JobInfo { id: string; kind: JobKind; status: JobStatus; title: string; thread: string | null; log: string[] }
+/** `error`: why a failed job failed, in full. */
+export interface JobInfo { id: string; kind: JobKind; status: JobStatus; title: string; thread: string | null; log: string[]; error?: CommandErrorPayload | null }
 /** `ask`: the AI answers now; `later`: left for the "resolve later" step; `note`: kept open, without AI. */
 export type SendMode = 'ask' | 'later' | 'note';
 export type StageMode = 'memory' | 'index';
@@ -129,14 +132,17 @@ export interface LineHit { line: number; column: number; length: number; preview
 export interface FileHits { path: string; absPath: string; lines: LineHit[] }
 export interface SearchResults { files: FileHits[]; matches: number; truncated: boolean }
 
-/** The reviewer's verdict on a pull or merge request, sent to the forge. */
-export type ReviewVerdict = 'approve' | 'requestChanges' | 'comment';
 export type Forge = 'github' | 'gitlab';
 /** A file changed in the request's review copy on top of its latest commit. */
-export interface LocalChange { path: string; kind: 'added' | 'modified' | 'deleted' | 'renamed' }
-/** The branch a request brings its commits from; `writable` when the forge lets others push to it. */
-export interface SourceBranch { project: string; branch: string; fork: boolean; writable: boolean; open: boolean }
-export interface HandBackInfo { label: string; forge: Forge; changes: LocalChange[]; source: SourceBranch | null; sourceError: string | null; suggestedBranch: string }
-export type ChangesPlan = { kind: 'pushToSource'; message: string } | { kind: 'newRequest'; message: string; branch: string; title: string };
-/** What the reviewer confirmed: pushed changes and a verdict, either may be left out. */
-export interface HandBackPlan { changes: ChangesPlan | null; verdict: { verdict: ReviewVerdict; note: string | null } | null }
+export interface LocalChange { path: string; oldPath: string | null; kind: 'added' | 'modified' | 'deleted' | 'renamed' }
+/** What the forge says about a request: who opened it and the branch it comes from. */
+export interface RequestDetails { author: { username: string }; project: string; branch: string; fork: boolean; open: boolean }
+/** `stale` when the request has commits the review copy does not show. */
+export interface HandBackInfo { label: string; forge: Forge; changes: LocalChange[]; details: RequestDetails | null; detailsError: string | null; stale: boolean; suggestedBranch: string }
+/** How the reviewer wraps up a request's review, once confirmed. */
+export type HandBackPlan =
+  | { kind: 'approve'; note: string | null }
+  | { kind: 'suggest'; note: string | null }
+  | { kind: 'newRequest'; message: string; branch: string; title: string };
+/** What happened on the forge, step by step, and the new request's address when one was opened. */
+export interface HandedBack { done: string[]; link: string | null; snapshot: Snapshot }

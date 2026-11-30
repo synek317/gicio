@@ -20,7 +20,7 @@
   const icon: Record<JobKind, string> = { ask: '💬', plan: '🗺', chat: '🗨', summary: '📝', review: '✉️', aiReview: '🔎', intentCheck: '🎯', fix: '🛠', commit: '✔', tool: '⚙' };
 
   function stop(j: JobInfo) {
-    api.cancelJob(j.id).catch((e) => app.toast(String(e), 'error'));
+    api.cancelJob(j.id).catch((e) => app.fail(e));
   }
 
   function openJob(j: JobInfo) {

@@ -311,7 +311,7 @@ impl Session {
         let abs = self.state.repo.join(path);
         self.record_user_change(std::slice::from_ref(path), after, || {
             if let Some(dir) = abs.parent() {
-                std::fs::create_dir_all(dir)?;
+                std::fs::create_dir_all(dir).with_context(|| format!("cannot create the folder of {path}"))?;
             }
             std::fs::write(&abs, text).with_context(|| format!("cannot write {path}"))
         })

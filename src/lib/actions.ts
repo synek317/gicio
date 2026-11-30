@@ -21,7 +21,7 @@ export async function run(p: Promise<Snapshot>): Promise<boolean> {
     app.applySnapshot(await p);
     return true;
   } catch (e) {
-    app.toast(String(e), 'error');
+    app.fail(e);
     return false;
   }
 }
@@ -184,7 +184,7 @@ export async function startConversation(chunk: string | null, anchor: AnchorInpu
     showConversation({ id, chunk, anchor });
     if ((await run(api.sendMessage(id, body, mode, null))) && mode === 'later') app.toast(LATER_TOAST);
   } catch (e) {
-    app.toast(String(e), 'error');
+    app.fail(e);
   }
 }
 
@@ -211,7 +211,7 @@ export async function plan(replan: boolean, steps: StepCount) {
     app.applySnapshot(await (replan ? api.replanAi(steps) : api.planAi(steps)));
   } catch (e) {
     // Steps planned before it failed stay; the rest is one step per file until it runs again.
-    return app.toast(`Planning failed: ${e}`, 'error', 15000, again);
+    return app.fail(e, { prefix: 'Planning failed', retry: again });
   }
   app.toast(`AI plan ready: ${app.snap?.chunks.length} chunks`);
   // Steps arrive while the plan streams in; someone already reviewing a planned step stays there.

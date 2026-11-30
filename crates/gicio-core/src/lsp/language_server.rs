@@ -149,7 +149,7 @@ impl LanguageServer {
     /// The name a rename at this position would change, or `None` if nothing renamable is there.
     pub async fn prepare_rename(&self, path: &FilePath, line: u32, character: u32) -> Result<Option<String>> {
         if !self.prepare_rename {
-            let text = std::fs::read_to_string(self.root.join(path))?;
+            let text = std::fs::read_to_string(self.root.join(path)).with_context(|| format!("cannot read {path}"))?;
             return Ok(text.lines().nth(line as usize).and_then(|l| identifier_at(l, character)));
         }
         let uri = self.sync(path).await?;
@@ -165,7 +165,7 @@ impl LanguageServer {
         let (Some(l), Some(s), Some(e)) = (range.pointer("/start/line").and_then(Value::as_u64), range.pointer("/start/character").and_then(Value::as_u64), range.pointer("/end/character").and_then(Value::as_u64)) else {
             return Ok(None);
         };
-        let text = std::fs::read_to_string(self.root.join(path))?;
+        let text = std::fs::read_to_string(self.root.join(path)).with_context(|| format!("cannot read {path}"))?;
         let line: Vec<u16> = text.lines().nth(l as usize).unwrap_or_default().encode_utf16().collect();
         Ok(line.get(s as usize..e as usize).map(String::from_utf16_lossy))
     }

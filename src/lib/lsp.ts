@@ -81,7 +81,7 @@ export async function gotoDefinition(path: string, line: number, col: number) {
     else if (locs.length === 1) openLocation(locs[0]);
     else go({ kind: 'refs', title: 'Definitions', locs });
   } catch (err) {
-    app.toast(String(err), 'error');
+    app.fail(err);
   }
 }
 
@@ -94,7 +94,7 @@ export async function findReferences(path: string, line: number, col: number) {
     const symbol = locs.find((l) => l.repoPath === path && l.line === line - 1)?.preview ?? `${path}:${line}`;
     go({ kind: 'refs', title: `References: ${symbol}`, locs });
   } catch (err) {
-    app.toast(String(err), 'error');
+    app.fail(err);
   }
 }
 

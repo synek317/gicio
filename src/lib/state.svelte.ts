@@ -1,5 +1,6 @@
 import { changedKeys, keyOf } from './keys';
 import { notifications, type NoticeKind } from './notifications.svelte';
+import { toAppError } from './app-error';
 import { hunksProgress, type Progress } from './progress';
 import { sliceHunk } from './slice';
 import { todoItems, type TodoKind } from './todo';
@@ -223,6 +224,14 @@ class AppState {
    *  `retry` runs the failed step again. */
   toast(text: string, kind: NoticeKind = 'info', ms?: number, retry?: () => void) {
     notifications.push(text, kind, ms, retry);
+  }
+
+  /** A failure: says what gicio was doing and why it failed, with the details (every cause, the
+   *  failed program and its output) a click away. `prefix` names the step, when the error does not. */
+  fail(e: unknown, opts: { prefix?: string; kind?: NoticeKind; ms?: number; retry?: () => void } = {}) {
+    const error = toAppError(e);
+    const text = opts.prefix ? `${opts.prefix}: ${error.headline}` : error.headline;
+    notifications.push(text, opts.kind ?? 'error', opts.ms ?? 15000, opts.retry, error);
   }
 }
 

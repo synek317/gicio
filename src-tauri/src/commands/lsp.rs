@@ -1,3 +1,4 @@
+use crate::command_error::CommandError;
 use crate::jobs::run_tool_job;
 use crate::publish::err;
 use crate::state::{AppState, LspSlot};
@@ -22,7 +23,7 @@ pub fn start_lsp(app: AppHandle, root: RepoRoot) {
         } else {
             match LanguageServer::start(kind, root).await {
                 Ok(ls) => LspSlot::Running(Arc::new(ls)),
-                Err(e) => LspSlot::Failed(kind, err(e)),
+                Err(e) => LspSlot::Failed(kind, format!("{e:#}")),
             }
         };
         *app.state::<AppState>().lsp.lock().unwrap() = slot;
@@ -72,7 +73,7 @@ pub fn lsp_status(state: State<'_, AppState>) -> LspInfo {
 
 /// Installs the project's missing server (as a job with its own log), then starts it.
 #[tauri::command]
-pub async fn lsp_install(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+pub async fn lsp_install(app: AppHandle, state: State<'_, AppState>) -> Result<(), CommandError> {
     let root = state.session()?.state.repo.clone();
     let kind = match &*state.lsp.lock().unwrap() {
         LspSlot::Missing(kind) => *kind,
@@ -89,47 +90,47 @@ pub async fn lsp_install(app: AppHandle, state: State<'_, AppState>) -> Result<(
 
 /// Starts the server again: after it failed, or after it was installed by hand.
 #[tauri::command]
-pub fn lsp_restart(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+pub fn lsp_restart(app: AppHandle, state: State<'_, AppState>) -> Result<(), CommandError> {
     let root = state.session()?.state.repo.clone();
     start_lsp(app, root);
     Ok(())
 }
 
 /// The running server, if it understands `path`.
-fn server_for(state: &AppState, path: &FilePath) -> Result<Arc<LanguageServer>, String> {
+fn server_for(state: &AppState, path: &FilePath) -> Result<Arc<LanguageServer>, CommandError> {
     let ls = state.lsp().ok_or("no language server is running")?;
     if !ls.kind().handles(path) {
-        return Err(format!("{} does not handle {path}", ls.kind().name()));
+        return Err(format!("{} does not handle {path}", ls.kind().name()).into());
     }
     Ok(ls)
 }
 
 #[tauri::command]
-pub async fn lsp_hover(state: State<'_, AppState>, path: FilePath, line: u32, character: u32) -> Result<Option<String>, String> {
+pub async fn lsp_hover(state: State<'_, AppState>, path: FilePath, line: u32, character: u32) -> Result<Option<String>, CommandError> {
     let ls = server_for(&state, &path)?;
     ls.hover(&path, line, character).await.map_err(err)
 }
 
 #[tauri::command]
-pub async fn lsp_definition(state: State<'_, AppState>, path: FilePath, line: u32, character: u32) -> Result<Vec<SourceLocation>, String> {
+pub async fn lsp_definition(state: State<'_, AppState>, path: FilePath, line: u32, character: u32) -> Result<Vec<SourceLocation>, CommandError> {
     let ls = server_for(&state, &path)?;
     ls.definition(&path, line, character).await.map_err(err)
 }
 
 #[tauri::command]
-pub async fn lsp_references(state: State<'_, AppState>, path: FilePath, line: u32, character: u32) -> Result<Vec<SourceLocation>, String> {
+pub async fn lsp_references(state: State<'_, AppState>, path: FilePath, line: u32, character: u32) -> Result<Vec<SourceLocation>, CommandError> {
     let ls = server_for(&state, &path)?;
     ls.references(&path, line, character).await.map_err(err)
 }
 
 #[tauri::command]
-pub async fn lsp_symbols(state: State<'_, AppState>, path: FilePath) -> Result<Vec<Symbol>, String> {
+pub async fn lsp_symbols(state: State<'_, AppState>, path: FilePath) -> Result<Vec<Symbol>, CommandError> {
     let ls = server_for(&state, &path)?;
     ls.symbols(&path).await.map_err(err)
 }
 
 #[tauri::command]
-pub async fn lsp_prepare_rename(state: State<'_, AppState>, path: FilePath, line: u32, character: u32) -> Result<Option<String>, String> {
+pub async fn lsp_prepare_rename(state: State<'_, AppState>, path: FilePath, line: u32, character: u32) -> Result<Option<String>, CommandError> {
     let ls = server_for(&state, &path)?;
     ls.prepare_rename(&path, line, character).await.map_err(err)
 }
@@ -143,7 +144,7 @@ pub struct RenameResult {
 
 /// Renames the symbol everywhere (language server), writes the files and re-reads the diff.
 #[tauri::command]
-pub async fn lsp_rename(app: tauri::AppHandle, state: State<'_, AppState>, path: FilePath, line: u32, character: u32, new_name: String, keep_accepted: bool, after: Option<gicio_core::domain::ChunkId>) -> Result<RenameResult, String> {
+pub async fn lsp_rename(app: tauri::AppHandle, state: State<'_, AppState>, path: FilePath, line: u32, character: u32, new_name: String, keep_accepted: bool, after: Option<gicio_core::domain::ChunkId>) -> Result<RenameResult, CommandError> {
     let ls = server_for(&state, &path)?;
     let name = gicio_core::lsp::NewName::new(&new_name).map_err(err)?;
     let ops = ls.rename(&path, line, character, &name).await.map_err(err)?;

@@ -1,3 +1,4 @@
+use crate::command_error::CommandError;
 use gicio_core::lsp::{LanguageServer, ServerKind};
 use gicio_core::review::Session;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -40,7 +41,7 @@ impl std::ops::DerefMut for SessionGuard<'_> {
 }
 
 impl AppState {
-    pub fn session(&self) -> Result<SessionGuard<'_>, String> {
+    pub fn session(&self) -> Result<SessionGuard<'_>, CommandError> {
         let guard = self.session.lock().unwrap();
         if guard.is_none() {
             return Err("no review is open".into());

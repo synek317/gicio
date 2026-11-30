@@ -1,3 +1,4 @@
+use crate::command_error::CommandError;
 use crate::jobs::run_tool_job;
 use crate::publish::publish;
 use crate::state::AppState;
@@ -19,7 +20,7 @@ pub enum Tool {
 
 /// Runs a project tool, then re-reads the diff (and, for linters, records their findings).
 #[tauri::command]
-pub async fn run_tool(app: AppHandle, state: State<'_, AppState>, tool: Tool) -> Result<String, String> {
+pub async fn run_tool(app: AppHandle, state: State<'_, AppState>, tool: Tool) -> Result<String, CommandError> {
     let repo = state.session()?.state.repo.clone();
     match tool {
         Tool::Clippy => lint(&app, &state, "cargo clippy", FindingSource::Clippy, tools::cargo_clippy(&repo)).await,
@@ -31,7 +32,7 @@ pub async fn run_tool(app: AppHandle, state: State<'_, AppState>, tool: Tool) ->
 }
 
 /// A linter: its warnings in changed files become findings.
-async fn lint(app: &AppHandle, state: &State<'_, AppState>, title: &str, source: FindingSource, run: impl Future<Output = anyhow::Result<Vec<ToolDiagnostic>>>) -> Result<String, String> {
+async fn lint(app: &AppHandle, state: &State<'_, AppState>, title: &str, source: FindingSource, run: impl Future<Output = anyhow::Result<Vec<ToolDiagnostic>>>) -> Result<String, CommandError> {
     let diags = run_tool_job(app, title, run).await?;
     let mut s = state.session()?;
     let n = s.set_tool_findings(source, diags);
@@ -40,7 +41,7 @@ async fn lint(app: &AppHandle, state: &State<'_, AppState>, title: &str, source:
 }
 
 /// A tool that edits code: records what it changes, to look at and keep or undo.
-async fn fix(app: &AppHandle, state: &State<'_, AppState>, title: &str, report: &str, run: impl Future<Output = anyhow::Result<()>>) -> Result<String, String> {
+async fn fix(app: &AppHandle, state: &State<'_, AppState>, title: &str, report: &str, run: impl Future<Output = anyhow::Result<()>>) -> Result<String, CommandError> {
     let repo = state.session()?.state.repo.clone();
     let before = gicio_core::git::worktree_tree(&repo).ok();
     run_tool_job(app, title, run).await?;

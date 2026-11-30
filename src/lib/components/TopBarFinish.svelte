@@ -2,12 +2,12 @@
   import { app } from '../state.svelte';
 
   /** The one way to wrap up: stage, commit or amend what is accepted, at any time; for a pull or
-   *  merge request, a verdict and pushing the reviewer's changes instead. */
+   *  merge request, approving it or handing the reviewer's changes to its author instead. */
   const p = $derived(app.overall);
   const pullRequest = $derived(!!app.snap?.pullRequest);
   const title = $derived(
     pullRequest
-      ? 'Approve or request changes, and push your changes to the request or to a new branch (asks before sending anything)'
+      ? 'Approve, post your changes as suggestions, or open a new request with them (asks before sending anything)'
       : app.finished
       ? 'Everything is reviewed: stage, commit or amend it'
       : `Stage, commit or amend what is accepted so far (${p.accepted} of ${p.total} lines); you can keep reviewing afterwards`,

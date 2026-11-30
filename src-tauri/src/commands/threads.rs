@@ -1,3 +1,4 @@
+use crate::command_error::CommandError;
 use crate::jobs::spawn_thread_job;
 use crate::publish::{err, publish};
 use crate::state::AppState;
@@ -33,7 +34,7 @@ fn excerpt(s: &Session, a: &AnchorInput) -> String {
 }
 
 #[tauri::command]
-pub fn create_thread(app: AppHandle, state: State<'_, AppState>, chunk: Option<ChunkId>, anchor: Option<AnchorInput>, allow_edits: bool) -> Result<ThreadId, String> {
+pub fn create_thread(app: AppHandle, state: State<'_, AppState>, chunk: Option<ChunkId>, anchor: Option<AnchorInput>, allow_edits: bool) -> Result<ThreadId, CommandError> {
     let mut s = state.session()?;
     let anchor = anchor.map(|a| Anchor { excerpt: excerpt(&s, &a), path: a.path, side: a.side, start: a.start, end: a.end, outdated: false });
     let id = s.create_thread(chunk, anchor, allow_edits);
@@ -42,7 +43,7 @@ pub fn create_thread(app: AppHandle, state: State<'_, AppState>, chunk: Option<C
 }
 
 #[tauri::command]
-pub fn set_thread_status(app: AppHandle, state: State<'_, AppState>, thread: ThreadId, status: ThreadStatus) -> Result<Snapshot, String> {
+pub fn set_thread_status(app: AppHandle, state: State<'_, AppState>, thread: ThreadId, status: ThreadStatus) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
     s.thread_mut(&thread).map_err(err)?.status = status;
     Ok(publish(&app, &s))
@@ -50,7 +51,7 @@ pub fn set_thread_status(app: AppHandle, state: State<'_, AppState>, thread: Thr
 
 /// Adds the reviewer's message and starts an AI job for it, leaves the thread for later or keeps it as a note.
 #[tauri::command]
-pub fn send_message(app: AppHandle, state: State<'_, AppState>, thread: ThreadId, body: String, mode: SendMode, allow_edits: Option<bool>) -> Result<Snapshot, String> {
+pub fn send_message(app: AppHandle, state: State<'_, AppState>, thread: ThreadId, body: String, mode: SendMode, allow_edits: Option<bool>) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
     s.ensure_not_busy(&thread).map_err(err)?;
     s.push_message(&thread, Message::new(Author::Human, MessageKind::Text, body.trim())).map_err(err)?;

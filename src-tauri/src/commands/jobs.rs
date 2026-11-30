@@ -1,3 +1,4 @@
+use crate::command_error::CommandError;
 use crate::jobs::JobId;
 use crate::publish::publish;
 use crate::state::AppState;
@@ -17,7 +18,7 @@ pub fn cancel_job(app: AppHandle, state: State<'_, AppState>, id: JobId) {
 
 /// Switches engine, model or reasoning effort for the following AI calls.
 #[tauri::command]
-pub fn set_backend(app: AppHandle, state: State<'_, AppState>, backend: AiBackend) -> Result<Snapshot, String> {
+pub fn set_backend(app: AppHandle, state: State<'_, AppState>, backend: AiBackend) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
     s.state.backend = backend;
     s.touch();

@@ -1,12 +1,18 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import type { FileSplit, SearchQuery, SearchResults, LaunchArgs, DiffOptions, FileDiff, FindingStatus, FinishAction, RequirementStatus, ReviewScope, StageMode, Symbol, Tool, AiBackend, AnchorInput, FileTexts, HandBackInfo, HandBackPlan, JobInfo, LineKey, LspStatus, MarkStatus, PreparedPullRequest, PullRequestInfo, SendMode, Snapshot, SourceLocation, StepCount, ThreadStatus } from './types';
+import { toAppError } from './app-error';
+import type { FileSplit, SearchQuery, SearchResults, LaunchArgs, DiffOptions, FileDiff, FindingStatus, FinishAction, RequirementStatus, ReviewScope, StageMode, Symbol, Tool, AiBackend, AnchorInput, FileTexts, HandBackInfo, HandBackPlan, HandedBack, JobInfo, LineKey, LspStatus, MarkStatus, PreparedPullRequest, PullRequestInfo, SendMode, Snapshot, SourceLocation, StepCount, ThreadStatus } from './types';
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
+/** A failure rejects with an `AppError`: the whole chain of causes, and the failed program if any. */
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  if (!inTauri) return (await import('./mock')).mockInvoke(cmd, args) as Promise<T>;
-  return invoke<T>(cmd, args);
+  try {
+    if (!inTauri) return await ((await import('./mock')).mockInvoke(cmd, args) as Promise<T>);
+    return await invoke<T>(cmd, args);
+  } catch (e) {
+    throw toAppError(e);
+  }
 }
 
 export const api = {
@@ -16,8 +22,9 @@ export const api = {
   syncPullRequestComments: () => call<{ added: number; snapshot: Snapshot }>('sync_pull_request_comments'),
   postToPullRequest: (thread: string, message: number) => call<Snapshot>('post_to_pull_request', { thread, message }),
   pullRequestHandBackInfo: () => call<HandBackInfo>('pull_request_hand_back_info'),
-  /** Acts on the forge (push, approve, new request): only after the reviewer confirmed it. */
-  handBackPullRequest: (plan: HandBackPlan) => call<{ done: string[]; snapshot: Snapshot }>('hand_back_pull_request', { plan }),
+  /** Acts on the forge (approve, suggestions, new request): only after the reviewer confirmed it. */
+  handBackPullRequest: (plan: HandBackPlan) => call<HandedBack>('hand_back_pull_request', { plan }),
+  suggestReviewCommitMessage: () => call<string>('suggest_review_commit_message'),
   getSession: () => call<Snapshot>('get_session'),
   launchArgs: () => call<LaunchArgs | null>('launch_args'),
   refresh: () => call<Snapshot>('refresh'),

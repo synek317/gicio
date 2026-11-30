@@ -3,6 +3,12 @@ const TAIL_LINES: usize = 30;
 /// Longer lines are cut, so one huge JSON line can't fill the journal.
 const MAX_LINE: usize = 2000;
 
+/// The end of what a failed program printed: its error output, or its standard output when it
+/// wrote its errors there.
+pub(super) fn shown_lines(out: &std::process::Output) -> Vec<String> {
+    tail_lines(if out.stderr.iter().all(u8::is_ascii_whitespace) { &out.stdout } else { &out.stderr })
+}
+
 /// The last non-empty lines of a program's output.
 pub(super) fn tail_lines(bytes: &[u8]) -> Vec<String> {
     let text = String::from_utf8_lossy(bytes);

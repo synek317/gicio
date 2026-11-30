@@ -1,28 +1,52 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { DEFAULT_SKIP, settings, type AppSettings } from '../app-settings.svelte';
+  import { app } from '../state.svelte';
   import { theme } from '../themes/theme.svelte';
   import ShortcutEditor from './ShortcutEditor.svelte';
   import ThemePicker from './ThemePicker.svelte';
 
+  /** Every change is saved on its own (shortly after the last keystroke), so there is nothing to
+   *  confirm or cancel: the modal only closes. */
+  const SAVE_DELAY_MS = 400;
+
   let draft = $state<AppSettings>($state.snapshot(settings.value) as AppSettings);
   let tab = $state<'ai' | 'prefs' | 'look' | 'keys'>('ai');
-  let saving = $state(false);
+  let pending: ReturnType<typeof setTimeout> | null = null;
 
-  async function save() {
-    saving = true;
-    draft.skipPatterns = draft.skipPatterns.map((p) => p.trim()).filter(Boolean);
-    await settings.save($state.snapshot(draft) as AppSettings);
-    saving = false;
-    settings.open = false;
+  /** The draft as it is stored: blank skip patterns left out. */
+  function cleaned(): AppSettings {
+    const s = $state.snapshot(draft) as AppSettings;
+    return { ...s, skipPatterns: s.skipPatterns.map((p) => p.trim()).filter(Boolean) };
   }
 
-  const close = () => (settings.open = false);
+  function saveNow() {
+    if (pending) clearTimeout(pending);
+    pending = null;
+    settings.save(cleaned()).catch((e) => app.fail(e, { prefix: 'Settings not saved', retry: saveNow }));
+  }
 
-  // The theme being picked shows right away; Cancel (closing) goes back to the saved one.
+  // Any change to the draft is saved after a short pause; the first run is the opened state.
+  let first = true;
+  $effect(() => {
+    JSON.stringify(draft);
+    if (first) return void (first = false);
+    untrack(() => {
+      if (pending) clearTimeout(pending);
+      pending = setTimeout(saveNow, SAVE_DELAY_MS);
+    });
+  });
+
+  // The theme being picked shows right away, before it is saved.
   $effect(() => {
     theme.preview = draft.prefs.theme;
     return () => (theme.preview = null);
   });
+
+  function close() {
+    if (pending) saveNow();
+    settings.open = false;
+  }
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && !settings.capturing && close()} />
@@ -39,6 +63,7 @@
         <button class:active={tab === 'look'} onclick={() => (tab = 'look')}>Appearance</button>
         <button class:active={tab === 'keys'} onclick={() => (tab = 'keys')}>Shortcuts</button>
       </nav>
+      <button class="ghost" onclick={close} title="Close (Esc); changes are saved as you make them" aria-label="Close">✕</button>
     </header>
 
     <div class="settings-body">
@@ -88,6 +113,5 @@
       {/if}
     </div>
 
-    <footer class="row"><span class="spacer"></span><button onclick={close}>Cancel</button><button class="primary" disabled={saving} onclick={save}>Save</button></footer>
   </div>
 </div>

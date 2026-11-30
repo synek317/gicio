@@ -7,5 +7,5 @@ export type Layout = 'split' | 'unified';
 export function setLayout(layout: Layout) {
   app.layout = layout;
   if (settings.value.prefs.layout === layout) return;
-  settings.save({ ...settings.value, prefs: { ...settings.value.prefs, layout } }).catch((e) => app.toast(String(e), 'error'));
+  settings.save({ ...settings.value, prefs: { ...settings.value.prefs, layout } }).catch((e) => app.fail(e));
 }

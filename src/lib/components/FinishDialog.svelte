@@ -25,7 +25,7 @@
   $effect(() => {
     if (action !== 'amend' || amendLoaded) return;
     amendLoaded = true;
-    if (!message.trim()) api.lastCommitMessage().then((m) => (message ||= m), (e) => app.toast(String(e), 'error'));
+    if (!message.trim()) api.lastCommitMessage().then((m) => (message ||= m), (e) => app.fail(e));
   });
 
   function close() {
@@ -38,7 +38,7 @@
       await api.stageAccepted();
       message = await api.suggestCommitMessage();
     } catch (e) {
-      app.toast(String(e), 'error');
+      app.fail(e);
     }
     busy = '';
   }
@@ -58,7 +58,7 @@
         app.view = null;
       }
     } catch (e) {
-      app.toast(String(e), 'error');
+      app.fail(e);
       busy = '';
     }
   }

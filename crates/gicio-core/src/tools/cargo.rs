@@ -1,6 +1,5 @@
-use super::tail::tail;
 use super::ToolDiagnostic;
-use crate::activity::{self, ActivityKind};
+use crate::activity::{self, ActivityKind, Ran};
 use crate::ai::{login_path, resolve_program};
 use crate::domain::{FilePath, RepoRoot};
 use crate::process::async_command;
@@ -8,27 +7,21 @@ use anyhow::{bail, Context, Result};
 use serde_json::Value;
 use std::path::Path;
 
-async fn cargo(root: &RepoRoot, args: &[&str]) -> Result<std::process::Output> {
+async fn cargo(root: &RepoRoot, args: &[&str]) -> Result<Ran> {
     if !root.path().join("Cargo.toml").exists() {
         bail!("not a Cargo project (no Cargo.toml at the repository root)");
     }
     let cargo = resolve_program("cargo").context("cargo not found: install Rust (https://rustup.rs)")?;
-    activity::output_async(ActivityKind::Tool, async_command(cargo).args(args).current_dir(root.path()).env("PATH", login_path())).await.context("failed to run cargo")
+    Ok(activity::output_async(ActivityKind::Tool, async_command(cargo).args(args).current_dir(root.path()).env("PATH", login_path())).await?)
 }
 
 pub async fn cargo_fmt(root: &RepoRoot) -> Result<()> {
-    let out = cargo(root, &["fmt", "--all"]).await?;
-    if !out.status.success() {
-        bail!("cargo fmt failed: {}", tail(&out.stderr));
-    }
+    cargo(root, &["fmt", "--all"]).await?.success()?;
     Ok(())
 }
 
 pub async fn cargo_clippy_fix(root: &RepoRoot) -> Result<()> {
-    let out = cargo(root, &["clippy", "--fix", "--allow-dirty", "--allow-staged", "--workspace", "--all-targets"]).await?;
-    if !out.status.success() {
-        bail!("cargo clippy --fix failed: {}", tail(&out.stderr));
-    }
+    cargo(root, &["clippy", "--fix", "--allow-dirty", "--allow-staged", "--workspace", "--all-targets"]).await?.success()?;
     Ok(())
 }
 
@@ -59,8 +52,8 @@ pub async fn cargo_clippy(root: &RepoRoot) -> Result<Vec<ToolDiagnostic>> {
             detail: msg["rendered"].as_str().unwrap_or_default().to_string(),
         });
     }
-    if found.is_empty() && !out.status.success() {
-        bail!("cargo clippy failed: {}", tail(&out.stderr));
+    if found.is_empty() {
+        out.success()?;
     }
     Ok(found)
 }

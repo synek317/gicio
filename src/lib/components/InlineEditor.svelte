@@ -58,7 +58,7 @@
       app.editing = null;
       app.toast('Saved. Lines you wrote count as accepted.');
     } catch (e) {
-      app.toast(String(e), 'error');
+      app.fail(e);
     } finally {
       saving = false;
     }
@@ -115,7 +115,7 @@
         jump(ed);
       },
       (e) => {
-        app.toast(String(e), 'error');
+        app.fail(e);
         app.editing = null;
       },
     );

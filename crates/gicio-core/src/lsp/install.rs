@@ -1,8 +1,7 @@
 use super::ServerKind;
-use crate::activity::{self, ActivityKind};
+use crate::activity::{self, ActivityKind, Ran};
 use crate::ai::{login_path, resolve_program};
 use crate::process::async_command;
-use crate::tools::tail;
 use anyhow::{bail, Context, Result};
 use std::process::Stdio;
 
@@ -27,10 +26,7 @@ pub async fn install(kind: ServerKind) -> Result<()> {
         .env("DOTNET_CLI_UI_LANGUAGE", "en")
         .env("DOTNET_NOLOGO", "1")
         .stdin(Stdio::null());
-    let out = activity::output_async(ActivityKind::Lsp, &mut cmd).await.with_context(|| format!("failed to run {}", kind.install_command()))?;
-    if !out.status.success() {
-        bail!("{} failed: {}", kind.install_command(), tail(if out.stderr.is_empty() { &out.stdout } else { &out.stderr }));
-    }
+    activity::output_async(ActivityKind::Lsp, &mut cmd).await.and_then(Ran::success).with_context(|| format!("could not install {}", kind.name()))?;
     if !is_installed(kind).await {
         bail!("{} finished, but {} still does not run", kind.install_command(), kind.name());
     }

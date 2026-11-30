@@ -28,6 +28,8 @@ const MAX_LINES = 500;
 class ActivityLog {
   entries = $state<ActivityEntry[]>([]);
   open = $state(false);
+  /** The entry an error pointed at: shown expanded and scrolled to. */
+  focused = $state<number | null>(null);
   private started = false;
 
   readonly running = $derived(this.entries.filter((e) => e.outcome.state === 'running'));
@@ -47,6 +49,18 @@ class ActivityLog {
   toggle() {
     this.start();
     this.open = !this.open;
+    this.focused = null;
+  }
+
+  has(id: number): boolean {
+    return this.entries.some((e) => e.id === id);
+  }
+
+  /** Opens the log at one run, e.g. the program an error came from. */
+  show(id: number) {
+    this.start();
+    this.focused = id;
+    this.open = true;
   }
 
   /** Forgets the runs that ended. */

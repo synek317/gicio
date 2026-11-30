@@ -18,7 +18,7 @@ export async function syncComments(quiet = false) {
     if (n || !quiet) app.toast(n ? `${n} new comment(s) from the ${requestKind()}.` : `No new comments on the ${requestKind()}.`, 'info');
   } catch (e) {
     // Often the forge's CLI is missing or signed out: once that is sorted out, it can run again.
-    app.toast(String(e), quiet ? 'info' : 'error', 15000, () => syncComments());
+    app.fail(e, { kind: quiet ? 'info' : 'error', retry: () => syncComments() });
   }
 }
 

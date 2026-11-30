@@ -61,7 +61,7 @@ mod tests {
         scan_home(&home, &mut found);
         let mut clones: Vec<PathBuf> = found.clones.iter().map(|(p, _)| p.clone()).collect();
         clones.sort();
-        assert_eq!(clones, vec![group.join("proj"), home.join("github.com/o/r")]);
+        assert_eq!(clones, vec![home.join("github.com/o/r"), group.join("proj")]);
         assert_eq!(found.requests.len(), 2);
         let mr = &found.requests["gitlab.com/group/sub/proj@mr-12"];
         assert_eq!(mr.copies, vec![(group.join("proj@mr-12"), Location::Home)]);

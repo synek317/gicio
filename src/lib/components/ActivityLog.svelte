@@ -12,6 +12,11 @@
     return () => clearInterval(t);
   });
 
+  // Opened at one run: the filter must not hide it.
+  $effect(() => {
+    if (activityLog.focused !== null) only = null;
+  });
+
   const kinds = $derived([...new Set(activityLog.entries.map((e) => e.kind))]);
   const shown = $derived.by(() => {
     const list = activityLog.entries.filter((e) => !only || e.kind === only);
@@ -37,7 +42,7 @@
     <button class="ghost small" onclick={() => (activityLog.open = false)} title="Close (Esc)">✕</button>
   </header>
   {#if shown.length}
-    <ul>{#each shown as entry (entry.id)}<ActivityLogEntry {entry} {now} />{/each}</ul>
+    <ul>{#each shown as entry (entry.id)}<ActivityLogEntry {entry} {now} focused={entry.id === activityLog.focused} />{/each}</ul>
   {:else}
     <p class="muted empty">Nothing ran in the background yet. AI calls, gh and glab, git fetches, slow git commands, cargo and dotnet show up here while they run.</p>
   {/if}

@@ -1,4 +1,6 @@
 use super::intent_section::intent_section;
+use super::module_rule::module_rule;
+use super::modules::touched_modules;
 use super::{instructions_prompt, Engine, ExtraInstructions, Language, StepCount};
 use crate::diff::Hunk;
 use crate::domain::{CommitId, GitRef, RepoRoot};
@@ -53,6 +55,7 @@ Split the hunks listed below into features, each feature into review chunks, and
 Rules:
 - A feature is one piece of functionality (a new capability, a bug fix, a refactoring, a dependency bump…). If the change contains several features, give each its own entry so the reviewer goes through one feature at a time; never mix two features in one chunk. A change that is really one feature is a single entry.
 - {chunk_rule}
+- {module_rule}
 - Order features so that ones others build on come first. Within a feature, order chunks so understanding builds up: data types and interfaces first, then core logic, then call sites and wiring, then tests, docs, config. Generated or mechanical changes (renames, formatting) go last, as their own feature.
 - Every hunk must be covered. A large hunk that mixes separate concerns (e.g. a new file with several unrelated items) may be split across chunks with row ranges like "H3:1-40" and "H3:41-90" (rows are numbered at the left of each hunk). Split only at natural boundaries such as between functions or items, never inside one.
 - Feature and chunk titles: at most ~8 words. "summary": 1-4 sentences saying what the chunk does and what the reviewer should check (risks, invariants, edge cases).
@@ -73,6 +76,7 @@ Hunks:
         language = input.language.as_str(),
         intent = intent_section(input.intent),
         chunk_rule = input.steps.prompt_rule(input.existing_steps),
+        module_rule = module_rule(&touched_modules(input.repo, input.hunks.iter().map(|h| &h.path))),
         instructions = instructions_prompt(input.repo, input.engine, input.extra),
     )
 }

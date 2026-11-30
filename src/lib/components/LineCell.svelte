@@ -14,8 +14,10 @@
   import { itemLabel } from '../items';
   import { markKeys } from '../actions';
   import { previewOff, previewOn } from '../preview';
+  import { fitInLine } from '../fit-in-line';
 
-  let { cell, path, oldNo = null, newNo = null, unified = false }: { cell: Cell | null; path: string; oldNo?: number | null; newNo?: number | null; unified?: boolean } = $props();
+  /** `shownChanged`: changed lines of this file shown in its block, all accepted by the file's header. */
+  let { cell, path, oldNo = null, newNo = null, unified = false, shownChanged = 0 }: { cell: Cell | null; path: string; oldNo?: number | null; newNo?: number | null; unified?: boolean; shownChanged?: number } = $props();
 
   const status = $derived(cell?.key ? app.marks.get(cell.key) : undefined);
   const selected = $derived(!!cell?.key && app.selSet.has(cell.key));
@@ -37,9 +39,10 @@
   const findingsHere = $derived(findings.filter((f) => f.line === cell?.no));
 
   /** A chip on a block of changed lines (its first new line, else its first line) accepts the whole
-   *  block or takes it back. It shows while any line of the block is hovered. */
+   *  block or takes it back. It shows while any line of the block is hovered. A block that is all the
+   *  changes shown of its file (e.g. an added or deleted file) gets none: the file's header accepts the same. */
   const blockOpen = $derived(cell?.block?.filter((k) => app.marks.get(k) !== 'accepted') ?? []);
-  const blockChip = $derived(!!cell?.key && !!cell.block && cell.block.length > 1 && cell.key === (cell.block.find((k) => k.startsWith('new:')) ?? cell.block[0]));
+  const blockChip = $derived(!!cell?.key && !!cell.block && cell.block.length > 1 && cell.key === (cell.block.find((k) => k.startsWith('new:')) ?? cell.block[0]) && cell.block.length < shownChanged);
   function blockHover(on: boolean) {
     if (!cell?.block) return;
     if (on) app.hoverBlock = cell.block[0];
@@ -92,7 +95,7 @@
       onmouseleave={leaveCode}
       onclick={click}
       oncontextmenu={(e) => openMenu(e, path, cell.side, cell.no)}
-    ><CodeText tokens={texts.tokens(path, cell.side, cell.no)} text={cell.text} hl={cell.hl} />{#each startsHere as it}<button
+    ><CodeText tokens={texts.tokens(path, cell.side, cell.no)} text={cell.text} hl={cell.hl} />{#if startsHere.length || blockChip}<span class="chip-anchor"><span class="chips" use:fitInLine>{#each startsHere as it}<button
           class="item-chip inline"
           onclick={(e) => { e.stopPropagation(); markKeys(it.open, 'accepted', false); }}
           onmouseenter={() => previewOn(it.open)}
@@ -106,7 +109,7 @@
           onmouseenter={() => chipHover(true)}
           onmouseleave={() => chipHover(false)}
           title={blockOpen.length ? `Accept this block of changed lines (${blockOpen.length} of ${cell.block.length} lines still unaccepted)` : 'This block is accepted. Click to make it pending again'}
-        >{blockOpen.length ? `✓ block · ${blockOpen.length} lines` : '↺ block'}</button>{/if}</code>
+        >{blockOpen.length ? `✓ block · ${blockOpen.length} lines` : '↺ block'}</button>{/if}</span></span>{/if}</code>
     {#if showNotes && (notes.length || findingsHere.length)}
       <div class="note-box md">
         {#each findingsHere as f (f.id)}<FindingCard finding={f} compact />{/each}
