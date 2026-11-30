@@ -14,6 +14,13 @@
   import { app } from '../state.svelte';
   import ContextMenu from './ContextMenu.svelte';
   import NoticePopups from './NoticePopups.svelte';
+  import { untrack } from 'svelte';
+
+  /** A dialog opened (e.g. by a shortcut) closes the context menu, which would else sit over it. */
+  const dialogOpen = $derived(settings.open || !!app.blankPrompt || !!app.rename || lspPromptShown() || app.showFinish || app.reviewSettingsOpen || app.descriptionOpen || palette.open);
+  $effect(() => {
+    if (dialogOpen) untrack(() => (app.menu = null));
+  });
 </script>
 
 {#if app.hover}

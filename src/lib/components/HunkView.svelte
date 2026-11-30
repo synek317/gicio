@@ -7,7 +7,7 @@
   import type { Hunk } from '../types';
   import InlineEditor from './InlineEditor.svelte';
   import LineCell from './LineCell.svelte';
-  import { enclosingRange, extendHunk, room } from '../expand';
+  import { edges, enclosingRange, extendHunk, room } from '../expand';
   import { texts } from '../texts.svelte';
   import { previewOff, previewOn } from '../preview';
 
@@ -34,9 +34,35 @@
   const growsUp = $derived(first || space.before > STEP);
   const shown = $derived(extendHunk(hunk, extra, newLines));
 
+  /** The neighbour in this block right across the gap above or below, whose own opened lines are not
+   *  shown twice. */
+  const neighbour = (above: boolean) => {
+    const { topNew, botNew } = edges(hunk);
+    if (topNew == null || botNew == null) return null;
+    const edge = above ? topNew - 1 - space.before : botNew + 1 + space.after;
+    return siblings.find((o) => o.id !== hunk.id && (above ? o.newStart + o.newLen - 1 === edge : o.newStart === edge)) ?? null;
+  };
+  /** Unchanged lines between this hunk and the next shown code, above and below. */
+  const left = $derived.by(() => {
+    const up = neighbour(true);
+    const down = neighbour(false);
+    return {
+      before: Math.max(0, space.before - extra.before - (up ? (app.expand[up.id]?.after ?? 0) : 0)),
+      after: Math.max(0, space.after - extra.after - (down ? (app.expand[down.id]?.before ?? 0) : 0)),
+    };
+  });
+
+  /** A gap to a hunk above in this block gets its "all lines" button from that hunk, under it. */
+  const hasAbove = $derived(!!neighbour(true));
+
   function grow(before: number, after: number) {
-    app.expand = { ...app.expand, [hunk.id]: { before: Math.min(space.before, extra.before + before), after: Math.min(space.after, extra.after + after) } };
+    app.expand = { ...app.expand, [hunk.id]: { before: extra.before + Math.min(left.before, before), after: extra.after + Math.min(left.after, after) } };
   }
+
+  /** The only hunk of its file shows no header of its own: the file's header has its progress and
+   *  buttons, and the rest sits in the row above the code. */
+  const head = $derived(!solo || editing || !!hunk.baseId);
+  const canFunction = $derived(space.before + space.after > 0);
 
   async function wholeFunction(e: MouseEvent) {
     e.stopPropagation();
@@ -62,6 +88,7 @@
   onmouseenter={() => (app.hoverPath = hunk.path)}
   onmouseleave={() => app.hoverPath === hunk.path && (app.hoverPath = null)}
 >
+  {#if head}
   <header class="hunk-head">
     <span class="hdr">@@ -{hunk.oldStart},{hunk.oldLen} +{hunk.newStart},{hunk.newLen} @@</span>
     {#if hunk.baseId}<span class="badge" title="The AI split a larger hunk; the rest is in another step">part of hunk</span>{/if}
@@ -71,7 +98,7 @@
       <button onmouseenter={() => previewOn(keys)} onmouseleave={previewOff} onclick={(e) => { e.stopPropagation(); focusHunk(hunk.id); markKeys(keys, 'accepted'); }}>Accept hunk</button>
       <button onclick={(e) => { e.stopPropagation(); markKeys(keys, 'deferred'); }}>Later</button>
     {/if}
-    {#if space.before + space.after > 0}<button class="ghost" onclick={wholeFunction} title="Show the whole enclosing function">⤢ Function</button>{/if}
+    {#if canFunction}<button class="ghost" onclick={wholeFunction} title="Show the whole enclosing function">⤢ Function</button>{/if}
     {#if editing}
       <button class="ghost close-editor" onclick={(e) => { e.stopPropagation(); closeEditor(); }} title="Close the editor (Esc); asks before discarding changes">✕</button>
     {/if}
@@ -79,11 +106,22 @@
       <button class="ghost" onclick={(e) => { e.stopPropagation(); markKeys(keys, null, false); }} title="Back to pending">↺ {prog.accepted === prog.total ? 'Unaccept' : 'Reset'}</button>
     {/if}
   </header>
+  {/if}
   {#if editing}
     <InlineEditor hunk={shown} />
   {:else}
-  {#if growsUp && extra.before < space.before}
-    <div class="expand-row"><button onclick={(e) => { e.stopPropagation(); grow(STEP, 0); }}>↑ {Math.min(STEP, space.before - extra.before)} more lines</button></div>
+  {#if (growsUp && left.before > 0) || (!head && (canFunction || prog.deferred > 0))}
+    <div class="expand-row">
+      {#if growsUp && left.before > 0}
+        <button onclick={(e) => { e.stopPropagation(); grow(STEP, 0); }}>↑ {Math.min(STEP, left.before)} more lines</button>
+        {#if left.before > STEP && !hasAbove}<button onclick={(e) => { e.stopPropagation(); grow(left.before, 0); }} title="Show every unchanged line {first ? 'above, up to the start of the file or the previous change' : 'between this change and the one above'}">↕ all {left.before} lines</button>{/if}
+      {/if}
+      {#if !head}
+        <span class="spacer"></span>
+        {#if canFunction}<button class="ghost" onclick={wholeFunction} title="Show the whole enclosing function">⤢ Function</button>{/if}
+        {#if prog.deferred > 0}<button class="ghost" onclick={(e) => { e.stopPropagation(); markKeys(keys, null, false); }} title="Back to pending">↺ Reset</button>{/if}
+      {/if}
+    </div>
   {/if}
   {#if split}
     <div class="rows split">
@@ -101,8 +139,11 @@
       {/each}
     </div>
   {/if}
-  {#if extra.after < space.after}
-    <div class="expand-row"><button onclick={(e) => { e.stopPropagation(); grow(0, STEP); }}>↓ {Math.min(STEP, space.after - extra.after)} more lines</button></div>
+  {#if left.after > 0}
+    <div class="expand-row">
+      <button onclick={(e) => { e.stopPropagation(); grow(0, STEP); }}>↓ {Math.min(STEP, left.after)} more lines</button>
+      {#if left.after > STEP}<button onclick={(e) => { e.stopPropagation(); grow(0, left.after); }} title="Show every unchanged line between this change and the next one (or the end of the file)">↕ all {left.after} lines</button>{/if}
+    </div>
   {/if}
   {/if}
 </section>

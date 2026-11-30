@@ -7,6 +7,7 @@
   import { touchesCSharp, touchesRust } from '../project-tools';
   import { reviewWithAi, runTool } from '../review-actions';
   import { app } from '../state.svelte';
+  import { stepLabel } from '../step-labels';
 
   /** The project's linters and formatters, AI reviews, starting over, and the full command list. */
   let open = $state(false);
@@ -14,6 +15,9 @@
   const csharp = $derived(touchesCSharp(app.snap!.files));
   /** Read when the menu opens: the file on screen changes while scrolling. */
   let file = $state<string | null>(null);
+  /** The step on screen, if a step is shown. */
+  const step = $derived(app.view?.kind === 'chunk' ? app.view.id : null);
+  const stepNo = $derived(step ? stepLabel(app.snap!.chunks, step) : null);
   const paletteKey = $derived(prettyCombo(settings.value.keybindings.palette?.[0] ?? 'mod+k'));
 
   function toggle() {
@@ -46,8 +50,9 @@
       {#if !rust && !csharp}<span class="menu-note muted small">No Rust or C# in this change, so no cargo or dotnet tools.</span>{/if}
       {#if app.aiOn}
         <hr />
+        <button disabled={!step} onclick={() => act(() => step && reviewWithAi({ kind: 'chunk', id: step }))} title={step ? 'Let the AI review the step on screen' : 'No step on screen'}>AI review: this step <span class="muted">{stepNo ?? 'none on screen'}</span></button>
         <button disabled={!file} onclick={() => act(() => file && reviewWithAi({ kind: 'file', path: file }))} title={file ?? 'No changed file on screen'}>AI review: current file <span class="muted file-name">{file ? file.split('/').pop() : 'none on screen'}</span></button>
-        <button onclick={() => act(() => reviewWithAi({ kind: 'all' }))}>AI review: everything</button>
+        <button onclick={() => act(() => reviewWithAi({ kind: 'all' }))} title="Let the AI look for bugs and problems in the whole change; findings appear next to the code and in To do">AI review: everything</button>
       {/if}
       <hr />
       <button onclick={() => act(startOver)}>Start over… <span class="muted">discard marks and conversations</span></button>

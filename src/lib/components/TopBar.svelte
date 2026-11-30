@@ -7,7 +7,7 @@
   import { settings } from '../app-settings.svelte';
   import DescriptionButton from './DescriptionButton.svelte';
   import PanelToggle from './PanelToggle.svelte';
-  import { setLayout } from '../layout';
+  import LayoutToggle from './LayoutToggle.svelte';
   import ToolsMenu from './ToolsMenu.svelte';
   import TopBarFinish from './TopBarFinish.svelte';
   import { macTitleBar } from '../title-bar';
@@ -42,10 +42,7 @@
   <span class="spacer" data-tauri-drag-region></span>
   {#if app.aiOn}<DescriptionButton />{/if}
   <span class="spacer" data-tauri-drag-region></span>
-  <div class="seg">
-    <button class:active={app.layout === 'split'} onclick={() => setLayout('split')}>Split</button>
-    <button class:active={app.layout === 'unified'} onclick={() => setLayout('unified')}>Unified</button>
-  </div>
+  <LayoutToggle />
   <TopBarFinish />
   <ToolsMenu />
   <button class="ghost" onclick={() => (settings.open = true)} title="Settings">⚙</button>

@@ -54,9 +54,6 @@
         <p class="muted small">Added to every prompt (planning, answers, to-dos, chat, summaries), on top of the project's CLAUDE.md / AGENTS.md etc.</p>
         <textarea rows="7" bind:value={draft.aiInstructions} placeholder="e.g. Prefer newtypes over raw strings. Point out missing tests. Never suggest unwrap() in library code."></textarea>
       {:else if tab === 'prefs'}
-        <h3>Opening a repository</h3>
-        <label class="toggle"><input type="checkbox" bind:checked={draft.skipStartScreen} /> Skip the start screen: <code>gicio</code> and <code>gicio PATH</code> open the review right away</label>
-        <p class="muted small">With the choices saved by “Remember as defaults” on the start screen (or in the review settings).</p>
         <h3>Reviewing</h3>
         <div class="prefs">
           <label class="toggle"><input type="checkbox" bind:checked={draft.prefs.autoAdvance} /> After “Accept step”, go to the next step automatically</label>

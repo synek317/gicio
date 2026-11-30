@@ -56,7 +56,7 @@
     <p class="muted small"><code>{snap.repo}</code></p>
     <div class="settings-body">
       <div class="form-rows">
-        <ReviewOptions bind:options bind:form repo={snap.repo} idPrefix="review" />
+        <ReviewOptions bind:options bind:form repo={snap.repo} idPrefix="review" stageWarning={false} />
         {#if form.kind !== 'none'}
           <div class="form-row">
             <span class="form-key">Project instructions</span>

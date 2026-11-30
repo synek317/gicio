@@ -14,8 +14,10 @@
   import { maximize, trackFocusedPanel } from '../panel-maximize.svelte';
   import { app } from '../state.svelte';
   import { runBackgroundChecks } from '../background-checks';
+  import { fitReviewWindow } from '../window-size';
 
   const v = $derived(app.view);
+  fitReviewWindow();
   let windowWidth = $state(window.innerWidth);
   $effect(() => trackWindowWidth(windowWidth));
   $effect(() => trackFocusedPanel());

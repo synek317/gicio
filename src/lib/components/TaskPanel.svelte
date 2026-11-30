@@ -3,7 +3,6 @@
   import { api } from '../api';
   import { needsWork } from '../intent-actions';
   import { renderMarkdown } from '../markdown';
-  import { reviewWithAi } from '../review-actions';
   import { app } from '../state.svelte';
   import type { TodoKind } from '../todo';
   import type { Verdict } from '../types';
@@ -42,8 +41,7 @@
 <div class="threads-body task-panel">
   {#if editing || !s.intent}
     <div class="card">
-      <label class="task-label" for="task-intent">Description: what should this change do?</label>
-      <IntentField id="task-intent" bind:value={draft} />
+      <IntentField id="task-intent" label="What should this change do?" bind:value={draft} />
       {#if s.intentChecked}<p class="warn-text small">Changing the text discards the result of the last check.</p>{/if}
       <div class="row">
         <button class="primary small" disabled={!draft.trim() && !s.intent} onclick={save}>Save</button>
@@ -64,7 +62,6 @@
   {#if !editing}
     <div class="row wrap">
       {#if s.intent}<button class:primary={!s.intentChecked || s.intentStale} class="small" disabled={s.checkingIntent} onclick={() => run(api.checkIntent())}>{s.intentChecked ? 'Check again' : 'Check the change against the description'}</button>{/if}
-      <button class="small" onclick={() => reviewWithAi({ kind: 'all' })} title="Let the AI look for bugs and problems in the whole change; findings appear next to the code and in To do. For one step, use AI review under the step in the step list.">AI review of the whole change</button>
       {#if s.checkingIntent || reviewing}<span class="spinner"></span>{/if}
     </div>
     <AiConclusionsCard linkToTodo />

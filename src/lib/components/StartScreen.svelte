@@ -10,8 +10,10 @@
   import { loadRecent, saveRecent } from '../settings';
   import { takeStartDraft } from '../start-draft';
   import type { StartOptions } from '../start-options';
+  import { fitStartWindow } from '../window-size';
   import { stepCountReady } from '../step-count';
   const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
+  import { macTitleBar } from '../title-bar';
   import IntentField from './IntentField.svelte';
   import ReviewOptions from './ReviewOptions.svelte';
 
@@ -31,11 +33,16 @@
   const noAi = $derived(form.kind === 'none');
   let opening = $state(false);
   let error = $state('');
+  /** The window is fitted to the card, which keeps one size whatever is picked. */
+  let card: HTMLElement | undefined = $state();
+  $effect(() => {
+    if (card) fitStartWindow(card);
+  });
   /** `--fresh`: the review about to open must not continue the saved one. */
   let fresh = false;
 
-  // `gicio [PATH] [--since REF] [--start] [--fresh]`: the command line wins over the defaults. With
-  // remembered defaults (or --start) the review opens right away, unless --fresh ignores them.
+  // `gicio [PATH] [--since REF] [--start] [--fresh]`: the command line wins over the defaults. Only
+  // --start opens the review right away; otherwise this screen is always shown first.
   onMount(async () => {
     const args = await api.launchArgs().catch(() => null);
     if (!args) return;
@@ -56,7 +63,7 @@
       options.base = args.since;
     }
     if (args.warning) error = args.warning;
-    if ((args.repo || args.pullRequest) && (args.start || (settings.value.skipStartScreen && !args.fresh))) start();
+    if ((args.repo || args.pullRequest) && args.start) start();
   });
 
   async function browse() {
@@ -98,48 +105,46 @@
 
 <svelte:window onkeydown={(e) => e.key === 'Enter' && (e.metaKey || e.ctrlKey) && canStart && (e.preventDefault(), start())} />
 
-<div class="start">
-  <div class="start-card">
+<div class="start" class:in-window={inTauri}>
+  <div class="start-card" class:mac-titlebar={macTitleBar} bind:this={card}>
     <div class="row"><h1>gicio</h1><span class="spacer"></span><button class="ghost" onclick={() => (settings.open = true)} title="Settings">⚙ Settings</button></div>
 
-    <div class="form-rows">
-      <div class="form-row">
-        <span class="form-key">Repository</span>
-        <div class="form-val">
-          <div class="row">
-            <input bind:value={recent.repo} onpaste={repoPaste} placeholder={isPr ? 'optional: a clone of the project to fetch into' : '/path/to/repo'} spellcheck="false" aria-label="Repository" />
-            {#if inTauri}<button onclick={browse}>Browse…</button>{/if}
-          </div>
-          {#if recent.recent.length}
-            <div class="recent">{#each recent.recent as r}<button class="link" class:current={r === recent.repo} onclick={() => (recent.repo = r)} title={r}>{name(r)}</button>{/each}</div>
-          {/if}
-        </div>
-      </div>
-
-      <ReviewOptions bind:options bind:form bind:prUrl repo={recent.repo || null} idPrefix="start" />
-
-      <div class="form-row">
-        <label class="form-key" for="start-intent">Description</label>
-        <div class="form-val intent-field" class:disabled={noAi}>
-          <IntentField id="start-intent" bind:value={intent} disabled={noAi} />
-          <span class="muted small">{noAi ? 'Off without an AI: only the AI checks the change against the description.' : isPr ? 'Optional: what the change should do. Without it, the AI goes by the title and description of the request (with gh or glab installed), else by the commit messages.' : 'Optional: what the change should do. Without it, the AI goes by the commit messages.'}</span>
-        </div>
-      </div>
-
-      {#if !noAi}
+    <div class="start-body">
+      <div class="form-rows">
         <div class="form-row">
-          <span class="form-key">First look</span>
+          <span class="form-key">Repository</span>
           <div class="form-val">
-            <label class="toggle"><input type="checkbox" bind:checked={options.aiReview} /> AI review of the whole change right away</label>
-            <span class="muted small">Its conclusions wait at the top of To do; its comments sit next to the code, with suggested fixes you apply in one click.</span>
+            <div class="row">
+              <input bind:value={recent.repo} onpaste={repoPaste} placeholder={isPr ? 'optional: a clone of the project to fetch into' : '/path/to/repo'} spellcheck="false" aria-label="Repository" />
+              {#if inTauri}<button onclick={browse}>Browse…</button>{/if}
+            </div>
+            {#if recent.recent.length}
+              <div class="recent">{#each recent.recent as r}<button class="link" class:current={r === recent.repo} onclick={() => (recent.repo = r)} title={r}>{name(r)}</button>{/each}</div>
+            {/if}
           </div>
         </div>
-      {/if}
-    </div>
 
-    {#if error}<div class="error">{error}</div>{/if}
+        <ReviewOptions bind:options bind:form bind:prUrl repo={recent.repo || null} idPrefix="start" />
+
+        <div class="form-row" class:off={noAi}>
+          <label class="form-key" for="start-intent">Description{#if noAi}<span class="needs-ai">needs an AI</span>{/if}</label>
+          <div class="form-val intent-field">
+            <IntentField id="start-intent" bind:value={intent} disabled={noAi} fromFile={false} />
+          </div>
+        </div>
+
+        <div class="form-row" class:off={noAi}>
+          <span class="form-key">First look{#if noAi}<span class="needs-ai">needs an AI</span>{/if}</span>
+          <div class="form-val">
+            <label class="toggle" title="Its conclusions wait at the top of To do; its comments sit next to the code, with suggested fixes you apply in one click."><input type="checkbox" checked={options.aiReview && !noAi} disabled={noAi} onchange={(e) => (options.aiReview = e.currentTarget.checked)} /> AI review of the whole change right away</label>
+          </div>
+        </div>
+      </div>
+
+      {#if error}<div class="error">{error}</div>{/if}
+    </div>
     <footer class="start-foot">
-      <label class="toggle" title="Use these choices (everything except the repository and the description) for new reviews. To open reviews without this screen, see Settings → Preferences.">
+      <label class="toggle" title="Use these choices (everything except the repository and the description) for new reviews.">
         <input type="checkbox" bind:checked={remember} /> Remember as defaults
       </label>
       <span class="spacer"></span>

@@ -13,10 +13,10 @@
     "windows": [
       {
         "title": "gicio",
-        "width": 1500,
-        "height": 950,
-        "minWidth": 900,
-        "minHeight": 600,
+        "width": 780,
+        "height": 700,
+        "center": true,
+        "resizable": false,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "trafficLightPosition": { "x": 14, "y": 20 }

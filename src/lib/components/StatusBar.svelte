@@ -5,8 +5,6 @@
   import NoticesButton from './NoticesButton.svelte';
   import ProgressBar from './ProgressBar.svelte';
 
-  const b = $derived(app.snap?.backend);
-
   const p = $derived(app.overall);
   const lspText = $derived.by(() => {
     const l = app.lsp;
@@ -29,13 +27,6 @@
     <button class="ghost small lsp {app.lsp.state}" title="{lspText} — click for options" onclick={() => (app.lspPrompt = 'open')}>{lspText}</button>
   {:else if app.lsp.state !== 'off'}
     <span class="lsp {app.lsp.state}" title={lspText}>{lspText}</span>
-  {/if}
-  {#if app.aiOn}
-    <button class="ghost small" onclick={() => (app.reviewSettingsOpen = true)} title="Change AI, model and reasoning; see project instructions (review settings)">
-      AI: {b?.engine.kind}{b?.model ? ` · ${b.model}` : ''}{b?.effort ? ` · ${b.effort}` : ''} · {app.snap?.instructions.length ?? 0} instr. ▾
-    </button>
-  {:else}
-    <button class="ghost small" onclick={() => (app.reviewSettingsOpen = true)} title="This review runs without AI; choose one to turn it on">No AI ▾</button>
   {/if}
   <NoticesButton />
 </footer>

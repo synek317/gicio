@@ -53,7 +53,7 @@
     {#if thread.status !== 'open'}<span class="badge st-{thread.status}">{label[thread.status]}</span>{/if}
     <span class="thread-actions">
       {#if thread.status !== 'resolved'}<button class="small resolve" onclick={(e) => setStatus(e, 'resolved')} title="Mark as done">✓ Resolve</button>{/if}
-      {#if thread.status === 'open'}<button class="ghost small" onclick={(e) => setStatus(e, 'deferred')} title="Leave it for later, in To do">Later</button>{/if}
+      {#if thread.status === 'open' && app.aiOn}<button class="ghost small" onclick={(e) => setStatus(e, 'deferred')} title="Leave it for later, in To do">Later</button>{/if}
       {#if thread.status !== 'open'}<button class="ghost small" onclick={(e) => setStatus(e, 'open')}>Reopen</button>{/if}
     </span>
   </header>

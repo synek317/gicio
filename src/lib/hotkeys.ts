@@ -1,5 +1,6 @@
 import { api } from './api';
 import { acceptRestAndNext, back, closeEditor, editFocused, focusChat, forward, go, markTarget, moveChunk, moveFocus, openComposer, run } from './actions';
+import { closeSource } from './nav';
 import { nextThing } from './next-thing';
 import { settings } from './app-settings.svelte';
 import { jumpFile, toggleCurrentFile } from './files-nav';
@@ -75,6 +76,7 @@ export function handleKey(e: KeyboardEvent) {
     else if (find.open && !typing) closeFind();
     else if (app.composer) app.composer = null;
     else if (app.editing) closeEditor();
+    else if (app.view?.kind === 'source' && !e.defaultPrevented && !document.querySelector('.modal-bg')) closeSource();
     else app.selection = [];
     return;
   }

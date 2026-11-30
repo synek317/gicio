@@ -9,7 +9,23 @@
   /** What to review, what happens to accepted lines, the AI and how the review is split, as rows of a
    *  form. Without AI only the split file by file is left. A pull request can be chosen only where
    *  its URL is bound (`prUrl`). */
-  let { options = $bindable(), form = $bindable(), prUrl = $bindable(), repo = null, idPrefix = 'opt' }: { options: StartOptions; form: BackendForm; prUrl?: string; repo?: string | null; idPrefix?: string } = $props();
+  let {
+    options = $bindable(),
+    form = $bindable(),
+    prUrl = $bindable(),
+    repo = null,
+    idPrefix = 'opt',
+    stageWarning = true,
+  }: {
+    options: StartOptions;
+    form: BackendForm;
+    prUrl?: string;
+    repo?: string | null;
+    idPrefix?: string;
+    /** Warn next to "Staged in git" that the index is emptied first; an open review warns itself, only
+     *  when it is not staging in git yet. */
+    stageWarning?: boolean;
+  } = $props();
   const prLabel = $derived(prUrl ? pullRequestLabel(prUrl) : null);
   let refs = $state<string[]>([]);
   /** One-click bases; branches the repository does not have are left out once its refs are known. */
@@ -49,33 +65,28 @@
     {#if prUrl !== undefined}
       <div class="since-row">
         <label class="choice"><input type="radio" bind:group={options.scope} value="pr" /><strong>Pull request</strong></label>
-        <input class="base pr-url" bind:value={prUrl} onfocus={() => (options.scope = 'pr')} spellcheck="false" placeholder="https://github.com/owner/repo/pull/123" aria-label="Pull request or merge request URL" title="A GitHub pull request or a GitLab merge request (also GitHub Enterprise and self-hosted GitLab)" />
+        <input class="base pr-url" bind:value={prUrl} onfocus={() => (options.scope = 'pr')} spellcheck="false" placeholder="https://github.com/owner/repo/pull/123" aria-label="Pull request or merge request URL" title="A GitHub pull request or a GitLab merge request (also GitHub Enterprise and self-hosted GitLab). It is fetched with git into a review copy of its own, so your checkout stays as it is: from the clone in Repository (or a recent one) when it is a clone of the same project, else from a clone gicio makes itself." />
         {#if prLabel}<span class="muted small">{prLabel}</span>{:else if prUrl.trim()}<span class="warn-text small">Not a pull or merge request URL</span>{/if}
       </div>
-      {#if options.scope === 'pr'}
-        <span class="muted small">Fetched with git into a review copy of its own, so your checkout stays as it is. The clone in Repository (or a recent one) is used when it is a clone of the same project; otherwise gicio clones the project itself.</span>
-      {/if}
     {/if}
+    <label class="toggle"><input type="checkbox" bind:checked={options.ignoreWhitespace} /> Ignore whitespace-only changes</label>
   </div>
-</div>
-
-<div class="form-row">
-  <span class="form-key">Diff</span>
-  <div class="form-val"><label class="toggle"><input type="checkbox" bind:checked={options.ignoreWhitespace} /> Ignore whitespace-only changes</label></div>
 </div>
 
 <div class="form-row">
   <span class="form-key">Accepted changes</span>
   <div class="form-val">
-    <div class="seg">
-      <button class:active={!uncommitted || options.stage === 'memory'} title="Accepted lines are remembered by gicio only; your git index is not touched." onclick={() => (options.stage = 'memory')}>Remembered in gicio</button>
-      <button
-        class:active={uncommitted && options.stage === 'index'}
-        disabled={!uncommitted}
-        title={uncommitted ? 'Accepted lines (also parts of files) go to the git index and nothing else does, so you can commit exactly what you reviewed.' : 'Only for uncommitted changes.'}
-        onclick={() => (options.stage = 'index')}>Staged in git</button>
+    <div class="row stage-row">
+      <div class="seg">
+        <button class:active={!uncommitted || options.stage === 'memory'} title="Accepted lines are remembered by gicio only; your git index is not touched." onclick={() => (options.stage = 'memory')}>Remembered in gicio</button>
+        <button
+          class:active={uncommitted && options.stage === 'index'}
+          disabled={!uncommitted}
+          title={uncommitted ? 'Accepted lines (also parts of files) go to the git index and nothing else does, so you can commit exactly what you reviewed.' : 'Only for uncommitted changes.'}
+          onclick={() => (options.stage = 'index')}>Staged in git</button>
+      </div>
+      {#if stageWarning && uncommitted && options.stage === 'index'}<span class="warn-text small">Everything staged now is unstaged first.</span>{/if}
     </div>
-    {#if uncommitted && options.stage === 'index'}<span class="warn-text small">Everything staged now is unstaged first.</span>{/if}
   </div>
 </div>
 
@@ -86,5 +97,5 @@
 
 <div class="form-row">
   <span class="form-key">Steps</span>
-  <div class="form-val"><StepsPicker bind:order={options.order} bind:steps={options.steps} bind:split={options.split} bind:form /></div>
+  <div class="form-val"><StepsPicker bind:order={options.order} bind:steps={options.steps} bind:split={options.split} {noAi} /></div>
 </div>

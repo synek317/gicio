@@ -5,6 +5,7 @@
   import { languageFor } from '../cm-language';
   import { syntaxColors } from '../cm-syntax';
   import { currentChunkId } from '../actions';
+  import { closeSource } from '../nav';
   import { api } from '../api';
   import { lspExtensions } from '../cm-lsp';
   import { cmFindTarget, findExtensions } from '../cm-find';
@@ -96,11 +97,12 @@
 
 <div class="editor-view">
   <header class="chunk-head row">
+    <button class="close-source" onclick={closeSource} title="Close the file and go back to the diff (Esc)">← Back to the diff</button>
     <h1 class="mono">{title}</h1>
     {#if !editable}<span class="badge">outside repo · read only</span>{/if}
     {#if app.editorDirty}<span class="muted">● unsaved</span>{/if}
     <span class="spacer"></span>
-    <span class="muted small">⌘-click: definition · right-click: references · ⌘− back</span>
+    <span class="muted small">⌘-click: definition · right-click: references</span>
     {#if editable}<button class="primary" disabled={saving || !app.editorDirty} onclick={save}>{saving ? 'Saving…' : 'Save'} <kbd>⌘S</kbd></button>{/if}
   </header>
   {#if error}<p class="error">{error}</p>{/if}

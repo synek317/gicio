@@ -21,7 +21,7 @@ const def = (id: ThemeId, label: string, palette: P.Palette, syntax: SyntaxTheme
 });
 
 const THEME_IDS = [
-  'light', 'dark', 'solarized-light', 'solarized-dark', 'catppuccin-latte', 'catppuccin-mocha', 'dracula', 'nord',
+  'light', 'dark', 'one-light', 'gruvbox-light', 'solarized-light', 'solarized-dark', 'catppuccin-latte', 'catppuccin-mocha', 'dracula', 'nord',
   'monokai', 'gruvbox-dark', 'one-dark', 'tokyo-night', 'matrix',
 ] as const;
 
@@ -38,6 +38,12 @@ export const THEMES: readonly ThemeDef[] = [
     '--sel': 'rgba(47, 129, 247, 0.22)', '--add-bg': 'rgba(46, 160, 67, 0.15)', '--add-gutter': 'rgba(46, 160, 67, 0.3)',
     '--del-bg': 'rgba(248, 81, 73, 0.13)', '--del-gutter': 'rgba(248, 81, 73, 0.3)', '--warn-bg': 'rgba(187, 128, 9, 0.18)',
     '--find-bg': 'rgba(210, 153, 34, 0.4)', '--find-current': 'rgba(255, 140, 0, 0.7)',
+  }),
+  def('one-light', 'One Light', P.ONE_LIGHT, 'one-light', {
+    '--add-bg': '#e8f5e4', '--add-gutter': '#cfeac7', '--del-bg': '#fbe9e7', '--del-gutter': '#f5d2cd',
+  }),
+  def('gruvbox-light', 'Gruvbox Light', P.GRUVBOX_LIGHT, 'gruvbox-light-medium', {
+    '--add-bg': '#eef0cc', '--add-gutter': '#dfe4ae', '--del-bg': '#fbe0cf', '--del-gutter': '#f4c9b2',
   }),
   def('solarized-light', 'Solarized Light', P.SOLARIZED_LIGHT, 'solarized-light'),
   def('solarized-dark', 'Solarized Dark', P.SOLARIZED_DARK, 'solarized-dark'),

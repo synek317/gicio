@@ -56,6 +56,16 @@ export function forward() {
   show(next.view, next.scroll);
 }
 
+/** Leaves a file opened in the editor: back to where it was opened from, else to that file's diff. */
+export function closeSource() {
+  const v = app.view;
+  if (v?.kind !== 'source') return;
+  if (app.history.length) return back();
+  const first = app.snap?.chunks[0];
+  if (v.repoPath && app.files.has(v.repoPath)) go({ kind: 'file', path: v.repoPath }, false);
+  else if (first) go({ kind: 'chunk', id: first.id }, false);
+}
+
 /** Remembers the current place for Back without leaving the view (e.g. before an in-place jump). */
 export function remember() {
   if (!app.view) return;

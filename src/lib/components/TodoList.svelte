@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { touchesCSharp, touchesRust } from '../project-tools';
-  import { reviewWithAi, runTool } from '../review-actions';
   import { app } from '../state.svelte';
   import { TODO_KINDS } from '../todo';
   import { aiCount, dismissFindings, handToAi } from '../todo-actions';
@@ -15,8 +13,6 @@
   const shown = $derived(app.todoFilter ? app.todo.filter((i) => i.kind === app.todoFilter) : app.todo);
   const forAi = $derived(aiCount(shown));
   const openFindings = $derived(shown.filter((i) => i.kind === 'finding' && i.finding.status === 'open').length);
-  const csharp = $derived(touchesCSharp(app.snap?.files ?? []));
-  const rust = $derived(touchesRust(app.snap?.files ?? []) || !csharp);
   const checking = $derived(app.jobs.some((j) => (j.kind === 'aiReview' || j.kind === 'intentCheck' || j.kind === 'tool') && j.status === 'running'));
 
   $effect(() => {
@@ -53,11 +49,6 @@
       {:else}<RequirementCard requirement={i.requirement} />{/if}
     </div>
   {/each}
-  <div class="row wrap todo-sources">
-    <span class="muted small">Look for more:</span>
-    {#if app.aiOn}<button class="ghost small" onclick={() => reviewWithAi({ kind: 'all' })}>AI review of everything</button>{/if}
-    {#if rust}<button class="ghost small" onclick={() => runTool('clippy')}>cargo clippy</button>{/if}
-    {#if csharp}<button class="ghost small" onclick={() => runTool('dotnetBuild')}>dotnet build</button>{/if}
-    {#if checking}<span class="spinner"></span>{/if}
-  </div>
+  <!-- More is found with AI reviews and the linters in the Tools menu. -->
+  {#if checking}<div class="row todo-sources muted small"><span class="spinner"></span> Looking for more…</div>{/if}
 </div>

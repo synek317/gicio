@@ -36,10 +36,16 @@
   // A finding box is shown once, on its first line.
   const findingsHere = $derived(findings.filter((f) => f.line === cell?.no));
 
-  /** The bar at the left of a block of changed lines accepts the whole block (or takes it back). */
+  /** A chip on a block of changed lines (its first new line, else its first line) accepts the whole
+   *  block or takes it back. It shows while any line of the block is hovered. */
   const blockOpen = $derived(cell?.block?.filter((k) => app.marks.get(k) !== 'accepted') ?? []);
+  const blockChip = $derived(!!cell?.key && !!cell.block && cell.block.length > 1 && cell.key === (cell.block.find((k) => k.startsWith('new:')) ?? cell.block[0]));
   function blockHover(on: boolean) {
-    app.hoverBlock = on ? (cell?.block?.[0] ?? null) : null;
+    if (!cell?.block) return;
+    if (on) app.hoverBlock = cell.block[0];
+    else if (app.hoverBlock === cell.block[0]) app.hoverBlock = null;
+  }
+  function chipHover(on: boolean) {
     if (on) previewOn(blockOpen);
     else previewOff();
   }
@@ -59,24 +65,16 @@
 </script>
 
 {#if cell}
+  <!-- svelte-ignore a11y_no_static_element_interactions (hovering a line only shows its block's chip) -->
   <div
     class="line {cell.kind} {status ?? ''}"
     class:has-finding={findings.length > 0}
     class:preview={!!cell.key && app.preview.has(cell.key)}
     class:selected
     data-line="{path}|{cell.side}|{cell.no}"
+    onmouseenter={() => blockHover(true)}
+    onmouseleave={() => blockHover(false)}
   >
-    {#if cell.block}
-      <button
-        class="block-bar"
-        class:hot={app.hoverBlock === cell.block[0]}
-        onmouseenter={() => blockHover(true)}
-        onmouseleave={() => blockHover(false)}
-        onclick={acceptBlock}
-        title={blockOpen.length ? `Accept this block (${cell.block.length} lines)` : 'Block accepted — click to make it pending again'}
-        aria-label="Accept block"
-      ></button>
-    {/if}
     <Gutter {cell} {oldNo} {newNo} {status} {unified} />
     <span class="tmark">
       {#if findingsHere.length}
@@ -100,7 +98,15 @@
           onmouseenter={() => previewOn(it.open)}
           onmouseleave={previewOff}
           title="Accept all {it.open.length} unaccepted changed line(s) of {itemLabel(it.item)}, lines {it.item.start}–{it.item.end}"
-        >✓ {itemLabel(it.item)}</button>{/each}</code>
+        >✓ {itemLabel(it.item)}</button>{/each}{#if blockChip && cell.block}<button
+          class="item-chip inline block-chip"
+          class:hot={app.hoverBlock === cell.block[0]}
+          class:undo={!blockOpen.length}
+          onclick={acceptBlock}
+          onmouseenter={() => chipHover(true)}
+          onmouseleave={() => chipHover(false)}
+          title={blockOpen.length ? `Accept this block of changed lines (${blockOpen.length} of ${cell.block.length} lines still unaccepted)` : 'This block is accepted. Click to make it pending again'}
+        >{blockOpen.length ? `✓ block · ${blockOpen.length} lines` : '↺ block'}</button>{/if}</code>
     {#if showNotes && (notes.length || findingsHere.length)}
       <div class="note-box md">
         {#each findingsHere as f (f.id)}<FindingCard finding={f} compact />{/each}

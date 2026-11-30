@@ -1,13 +1,12 @@
 <script lang="ts">
-  import { go, markKeys } from '../actions';
-  import { changedKeys } from '../keys';
+  import { go } from '../actions';
   import { progressState } from '../progress';
-  import { progressIcons, progressTooltip } from '../progress-icon';
   import { app } from '../state.svelte';
   import type { Chunk } from '../types';
   import ProgressBar from './ProgressBar.svelte';
   import StepDetails from './StepDetails.svelte';
   import StepFiles from './StepFiles.svelte';
+  import StepMenu from './StepMenu.svelte';
 
   let { chunk: c, label }: { chunk: Chunk; label: string } = $props();
 
@@ -20,20 +19,12 @@
   $effect(() => {
     if (active) item?.scrollIntoView({ block: 'nearest' });
   });
-
-  function unaccept(e: MouseEvent) {
-    e.stopPropagation();
-    const keys = app.chunkHunks(c).flatMap(changedKeys).filter((k) => app.marks.get(k) === 'accepted');
-    markKeys(keys, null, false);
-  }
 </script>
 
 <li class="qrow" bind:this={item}>
-  {#if p.accepted}
-    <button class="ghost small unaccept" onclick={unaccept} title="Unaccept this whole step (its lines become pending again)">↺</button>
-  {/if}
+  <StepMenu chunk={c} {st} {p} />
   <button class="qitem {st}" class:active onclick={() => go({ kind: 'chunk', id: c.id })}>
-    <span class="qicon" title={progressTooltip(st, p)}>{progressIcons[st]}</span>
+    <span class="qicon" aria-hidden="true"></span>
     <span class="qtext">
       <span class="qtitle">{label}. {c.title}</span>
       {#if st !== 'done'}

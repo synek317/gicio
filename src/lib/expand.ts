@@ -6,7 +6,7 @@ import type { DiffLine, Hunk } from './types';
 export interface Extra { before: number; after: number }
 
 /** First/last old and new line numbers a hunk shows. */
-function edges(h: Hunk) {
+export function edges(h: Hunk) {
   const olds = h.lines.map((l) => l.oldNo).filter((n): n is number => n != null);
   const news = h.lines.map((l) => l.newNo).filter((n): n is number => n != null);
   return { topOld: olds[0], topNew: news[0], botOld: olds.at(-1), botNew: news.at(-1) };

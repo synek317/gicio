@@ -30,9 +30,8 @@ export interface Prefs {
 
 export interface AppSettings {
   defaultBackend: BackendForm;
-  /** Defaults for a new review; with `skipStartScreen` they are used without asking. */
+  /** Defaults for a new review, filled in on the start screen. */
   start: StartOptions;
-  skipStartScreen: boolean;
   aiInstructions: string;
   /** Leave lock files and generated code out of AI planning, reviews and summaries. */
   skipLowValue: boolean;
@@ -57,7 +56,6 @@ export function defaultSettings(): AppSettings {
     skipLowValue: true,
     skipPatterns: [...DEFAULT_SKIP],
     start: defaultStartOptions(),
-    skipStartScreen: false,
     prefs: { layout: 'split', autoAdvance: true, notesExpanded: false, confirmStartOver: true, hoverDelayMs: 450, blankLines: 'ask', renameAccepted: 'ask', offerLspInstall: true, autoChecks: true, panels: defaultPanelPrefs(), theme: 'system' },
     keybindings: defaultKeybindings(),
   };
@@ -87,7 +85,6 @@ function merge(raw: Partial<AppSettings> | null): AppSettings {
   return {
     defaultBackend: { ...d.defaultBackend, ...raw.defaultBackend },
     start: { ...start, steps: upgradeStepCount(start.steps) },
-    skipStartScreen: raw.skipStartScreen ?? false,
     aiInstructions: raw.aiInstructions ?? '',
     skipLowValue: raw.skipLowValue ?? true,
     skipPatterns: raw.skipPatterns ?? [...DEFAULT_SKIP],
