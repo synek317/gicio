@@ -23,9 +23,9 @@ fn login_shell_path() -> Vec<PathBuf> {
         return Vec::new();
     }
     let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into());
-    crate::process::sync_command(shell)
-        .args(["-lc", "printf %s \"$PATH\""])
-        .output()
+    let mut cmd = crate::process::sync_command(shell);
+    cmd.args(["-lc", "printf %s \"$PATH\""]);
+    crate::activity::output_sync(crate::activity::ActivityKind::Shell, &mut cmd)
         .ok()
         .filter(|o| o.status.success())
         .map(|o| std::env::split_paths(&OsString::from(String::from_utf8_lossy(&o.stdout).as_ref())).collect())

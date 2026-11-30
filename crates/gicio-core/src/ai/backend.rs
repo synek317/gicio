@@ -1,4 +1,4 @@
-use super::{Effort, Language, ModelName};
+use super::{copilot_models, Effort, Language, ModelName};
 use anyhow::{bail, Result};
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -75,8 +75,14 @@ impl Default for AiBackend {
 }
 
 impl AiBackend {
+    /// The reasoning effort passed to the CLI: none for Copilot's `auto` model, which picks it itself.
+    pub fn effort(&self) -> Option<Effort> {
+        let auto = self.engine == Engine::Copilot && copilot_models::is_auto(self.model.as_ref());
+        self.effort.filter(|_| !auto)
+    }
+
     pub fn label(&self) -> String {
-        let extra: Vec<&str> = [self.model.as_ref().map(|m| m.as_str()), self.effort.map(|e| e.claude())].into_iter().flatten().collect();
+        let extra: Vec<&str> = [self.model.as_ref().map(|m| m.as_str()), self.effort().map(|e| e.claude())].into_iter().flatten().collect();
         if extra.is_empty() {
             self.engine.name().to_string()
         } else {

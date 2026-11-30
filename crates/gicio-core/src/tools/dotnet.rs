@@ -1,6 +1,7 @@
 use super::msbuild::MsbuildMessage;
 use super::tail::tail;
 use super::ToolDiagnostic;
+use crate::activity::{self, ActivityKind};
 use crate::ai::{login_path, resolve_program};
 use crate::domain::RepoRoot;
 use crate::process::async_command;
@@ -14,18 +15,16 @@ async fn dotnet(root: &RepoRoot, args: &[&str]) -> Result<(DotnetProject, std::p
         bail!("not a .NET project (no .sln, .slnx or .csproj in the repository)");
     };
     let dotnet = resolve_program("dotnet").context("dotnet not found: install the .NET SDK (https://dot.net)")?;
-    let out = async_command(dotnet)
-        .args(args)
+    let mut cmd = async_command(dotnet);
+    cmd.args(args)
         .arg(project.path())
         .current_dir(root.path())
         .env("PATH", login_path())
         // English, single-line messages whatever the system language and terminal.
         .env("DOTNET_CLI_UI_LANGUAGE", "en")
         .env("MSBUILDTERMINALLOGGER", "off")
-        .env("DOTNET_NOLOGO", "1")
-        .output()
-        .await
-        .context("failed to run dotnet")?;
+        .env("DOTNET_NOLOGO", "1");
+    let out = activity::output_async(ActivityKind::Tool, &mut cmd).await.context("failed to run dotnet")?;
     Ok((project, out))
 }
 

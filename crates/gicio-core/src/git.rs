@@ -1,17 +1,18 @@
 //! Thin wrappers around the `git` CLI.
 
 use crate::domain::{CommitId, CommitMessage, FilePath, GitRef, RepoRoot, TreeId};
+use crate::activity::{self, ActivityKind};
 use crate::process::sync_command;
 use anyhow::{bail, Context, Result};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// Local git commands run all the time (the disk watcher, every review action); only the slow ones
+/// go into the activity journal.
+const SLOW: Duration = Duration::from_secs(1);
 
 pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<Vec<u8>> {
-    let out = sync_command("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
-        .context("failed to run git")?;
+    let out = activity::output_sync_if_slow(ActivityKind::Git, sync_command("git").arg("-C").arg(dir).args(args), SLOW).context("failed to run git")?;
     if !out.status.success() {
         bail!("git {}: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim());
     }
@@ -20,17 +21,14 @@ pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<Vec<u8>> {
 
 fn git_with_input(dir: &Path, args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
     use std::io::Write;
-    let mut child = sync_command("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
-        .context("failed to run git")?;
-    child.stdin.take().context("no stdin")?.write_all(input)?;
-    let out = child.wait_with_output()?;
+    let mut cmd = sync_command("git");
+    cmd.arg("-C").arg(dir).args(args).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
+    let out = activity::run_sync_if_slow(ActivityKind::Git, &mut cmd, SLOW, |c| {
+        let mut child = c.spawn()?;
+        child.stdin.take().ok_or_else(|| std::io::Error::other("no stdin"))?.write_all(input)?;
+        child.wait_with_output()
+    })
+    .context("failed to run git")?;
     if !out.status.success() {
         bail!("git {}: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim());
     }
@@ -39,7 +37,7 @@ fn git_with_input(dir: &Path, args: &[&str], input: &[u8]) -> Result<Vec<u8>> {
 
 /// `git` with its own index file, so the real index (and what is staged) stays untouched.
 fn git_with_index(dir: &Path, index: &Path, args: &[&str]) -> Result<Vec<u8>> {
-    let out = sync_command("git").arg("-C").arg(dir).args(args).env("GIT_INDEX_FILE", index).output().context("failed to run git")?;
+    let out = activity::output_sync_if_slow(ActivityKind::Git, sync_command("git").arg("-C").arg(dir).args(args).env("GIT_INDEX_FILE", index), SLOW).context("failed to run git")?;
     if !out.status.success() {
         bail!("git {}: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim());
     }
@@ -54,15 +52,9 @@ pub(crate) fn git_str(dir: &Path, args: &[&str]) -> Result<String> {
 /// has to come from a credential helper or an ssh agent) and finds ssh and credential helpers on
 /// the login-shell PATH.
 pub(crate) fn git_network(dir: &Path, args: &[&str]) -> Result<Vec<u8>> {
-    let out = sync_command("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .env("PATH", crate::ai::login_path())
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .stdin(std::process::Stdio::null())
-        .output()
-        .context("failed to run git")?;
+    let mut cmd = sync_command("git");
+    cmd.arg("-C").arg(dir).args(args).env("PATH", crate::ai::login_path()).env("GIT_TERMINAL_PROMPT", "0").stdin(std::process::Stdio::null());
+    let out = activity::output_sync(ActivityKind::Git, &mut cmd).context("failed to run git")?;
     if !out.status.success() {
         bail!("git {}: {}", args.join(" "), String::from_utf8_lossy(&out.stderr).trim());
     }

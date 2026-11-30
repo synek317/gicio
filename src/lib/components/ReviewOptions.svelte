@@ -65,7 +65,7 @@
     {#if prUrl !== undefined}
       <div class="since-row">
         <label class="choice"><input type="radio" bind:group={options.scope} value="pr" /><strong>Pull request</strong></label>
-        <input class="base pr-url" bind:value={prUrl} onfocus={() => (options.scope = 'pr')} spellcheck="false" placeholder="https://github.com/owner/repo/pull/123" aria-label="Pull request or merge request URL" title="A GitHub pull request or a GitLab merge request (also GitHub Enterprise and self-hosted GitLab). It is fetched with git into a review copy of its own, so your checkout stays as it is: from the clone in Repository (or a recent one) when it is a clone of the same project, else from a clone gicio makes itself." />
+        <input class="base pr-url" bind:value={prUrl} onfocus={() => (options.scope = 'pr')} spellcheck="false" placeholder="https://github.com/owner/repo/pull/123" aria-label="Pull request or merge request URL" title="A GitHub pull request or a GitLab merge request (also GitHub Enterprise and self-hosted GitLab). It is fetched with git into a review copy of its own, so your checkout stays as it is: from the clone in Repository (or a recent one) when it is a clone of the same project, else from a clone gicio makes itself in ~/.gicio. Your progress belongs to the request, whichever clone it is fetched with." />
         {#if prLabel}<span class="muted small">{prLabel}</span>{:else if prUrl.trim()}<span class="warn-text small">Not a pull or merge request URL</span>{/if}
       </div>
     {/if}

@@ -1,8 +1,8 @@
-//! A local clone of the request's project to fetch it into: one the reviewer already has, or else
-//! gicio's own.
+//! A local clone of the request's project to fetch it into: the one its review copy belongs to,
+//! else one the reviewer already has, else gicio's own.
 
 use super::remote::{self, RemoteName};
-use super::PullRequestUrl;
+use super::{worktree, PullRequestDirs, PullRequestUrl};
 use crate::domain::RepoRoot;
 use crate::git;
 use anyhow::{Context, Result};
@@ -14,18 +14,26 @@ pub struct LocalClone {
     pub remote: RemoteName,
 }
 
-/// The first of `candidates` (repositories the reviewer opened before) that has a remote pointing
-/// at the project; else gicio's own clone under `clones`, made on first use. That one is partial
-/// (file contents are downloaded as they are needed) and has nothing checked out.
-pub fn find_or_clone(pr: &PullRequestUrl, candidates: &[PathBuf], clones: &Path) -> Result<LocalClone> {
-    for candidate in candidates {
+/// The first clone of the project among: the one the review copy in `review_copy` belongs to (only
+/// it can check out what is fetched), `candidates` (the current directory first, then repositories
+/// the reviewer opened before), gicio's own clone, the clone of versions before `~/.gicio`. Without
+/// any, gicio clones the project into `~/.gicio`: partially (file contents are downloaded as they
+/// are needed) and with nothing checked out.
+pub fn find_or_clone(pr: &PullRequestUrl, review_copy: &Path, candidates: &[PathBuf], dirs: &PullRequestDirs) -> Result<LocalClone> {
+    let owner = worktree::owner(review_copy).map(|r| r.path().to_path_buf());
+    let own = dirs.home.clone_dir(pr);
+    let old = dirs.legacy.as_ref().map(|l| l.clone_dir(pr));
+    for candidate in owner.iter().chain(candidates).chain([&own]).chain(old.iter()) {
         if let Ok(root) = git::toplevel(candidate)
             && let Some(remote) = remote::find(&root, pr)
         {
             return Ok(LocalClone { root, remote });
         }
     }
-    let dir = clones.join(pr.host().dir()).join(pr.project().dir());
+    clone(pr, &own)
+}
+
+fn clone(pr: &PullRequestUrl, dir: &Path) -> Result<LocalClone> {
     if !dir.join(".git").exists() {
         let parent = dir.parent().context("no directory for the clone")?;
         std::fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
@@ -33,7 +41,7 @@ pub fn find_or_clone(pr: &PullRequestUrl, candidates: &[PathBuf], clones: &Path)
         git::git_network(parent, &["clone", "-q", "--no-checkout", "--filter=blob:none", &pr.clone_url(), &name])
             .with_context(|| format!("cannot clone {} (open a local clone of it first, then paste the URL again)", pr.project_url()))?;
     }
-    let root = RepoRoot::new(dir)?;
+    let root = RepoRoot::new(dir.to_path_buf())?;
     let remote = remote::find(&root, pr).with_context(|| format!("{} no longer points at {}", root.path().display(), pr.project_url()))?;
     Ok(LocalClone { root, remote })
 }

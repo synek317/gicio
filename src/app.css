@@ -176,7 +176,7 @@ aside.panel-hidden { display: none; }
 .line.deferred .mk { color: var(--warn); }
 .line.selected { background-image: linear-gradient(var(--sel), var(--sel)); }
 .line.selected .gutter { box-shadow: inset 3px 0 0 var(--sel-edge); }
-.line.flash { animation: flash 1.2s; }
+.line.flash, .hunk.flash { animation: flash 1.2s; }
 @keyframes flash { from { background-color: var(--sel); } }
 .tmark { text-align: center; }
 .thread-dot { padding: 0; border: none; background: none; font-size: 11px; opacity: 0.55; line-height: 1; }
@@ -385,6 +385,13 @@ label.choice.disabled { opacity: 0.5; }
 .finish-dialog { width: 560px; display: flex; flex-direction: column; gap: 10px; }
 .finish-dialog h2, .finish-dialog p { margin: 0; }
 .finish-dialog fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.finish-dialog legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+.hand-back-section + .hand-back-section { border-top: 1px solid var(--border); padding-top: 10px; }
+.hand-back-files { margin: 0; padding-left: 18px; max-height: 120px; overflow: auto; font-size: 12px; font-family: var(--mono, monospace); }
+.hand-back-field { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.hand-back-field input { flex: 1; }
+.hand-back-confirm { border: 1px solid var(--warn); border-radius: 8px; padding: 10px 12px; background: color-mix(in srgb, var(--warn) 8%, transparent); }
+.hand-back-confirm ol { margin: 8px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
 .line.added .ichg { background: color-mix(in srgb, var(--ok) 32%, transparent); border-radius: 2px; }
 .line.removed .ichg { background: color-mix(in srgb, var(--err) 32%, transparent); border-radius: 2px; }
 .line.expanded { opacity: 0.75; }

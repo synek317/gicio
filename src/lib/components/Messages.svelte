@@ -1,12 +1,12 @@
 <script lang="ts">
   import { openUrl } from '@tauri-apps/plugin-opener';
   import { api } from '../api';
-  import { renderMarkdown } from '../markdown';
   import type { JobInfo, Message } from '../types';
   import { go } from '../nav';
   import { app } from '../state.svelte';
   import ChangeActions from './ChangeActions.svelte';
   import JobLog from './JobLog.svelte';
+  import MessageBody from './MessageBody.svelte';
 
   /** One conversation: its messages and, while the AI works on it, what it is doing. With `post`
    *  (a review of a pull or merge request, `requestKind` being PR or MR) your messages and the AI's
@@ -51,7 +51,7 @@
           <button class="ghost small post-remote" disabled={posting !== null} onclick={(e) => postAt(e, i)} title="Post this message to the {requestKind} as your comment">{posting === i ? 'Posting…' : `Post to ${requestKind}`}</button>
         {/if}
       </div>
-      <div class="md">{@html renderMarkdown(m.body)}</div>
+      <MessageBody body={m.body} />
       {#if m.change && app.snap?.changes.find((c) => c.id === m.change)}
         {@const change = app.snap.changes.find((c) => c.id === m.change)!}
         <div class="row change-links">

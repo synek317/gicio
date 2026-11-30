@@ -5,10 +5,13 @@ import { changedKeys, parseKey } from './keys';
 import { hunkProgress } from './progress';
 import { go, leaveEditor, leaveReview } from './nav';
 import { draftOf, stashStartDraft } from './start-draft';
-import { scrollToLine } from './scroll';
+import { scrollToLine, scrollToRows } from './scroll';
+import { anchorRows, nearestHunk, stepOfAnchor } from './thread-place';
+import { blockKey, setCollapsed } from './files-nav';
 import { afterAccept } from './blank-lines';
 import { showPanel } from './panels.svelte';
 import { previewOff } from './preview';
+import { retryKind } from './retry';
 export { scrollToLine } from './scroll';
 import { app } from './state.svelte';
 import type { AnchorInput, Hunk, MarkStatus, SendMode, Snapshot, StepCount } from './types';
@@ -202,21 +205,54 @@ export async function askAboutSelection(mode: SendMode, body: string, allowEdits
 }
 
 export async function plan(replan: boolean, steps: StepCount) {
-  if (await run(replan ? api.replanAi(steps) : api.planAi(steps))) {
-    app.toast(`AI plan ready: ${app.snap?.chunks.length} chunks`);
-    // Steps arrive while the plan streams in; someone already reviewing a planned step stays there.
-    const here = app.view?.kind === 'chunk' ? app.chunk(app.view.id) : undefined;
-    const first = app.snap?.chunks.find((c) => app.chunkProgress(c).pending > 0) ?? app.snap?.chunks[0];
-    if (first && !replan && here?.origin.kind !== 'ai') go({ kind: 'chunk', id: first.id });
+  const again = () => plan(replan, steps);
+  retryKind('plan', again);
+  try {
+    app.applySnapshot(await (replan ? api.replanAi(steps) : api.planAi(steps)));
+  } catch (e) {
+    // Steps planned before it failed stay; the rest is one step per file until it runs again.
+    return app.toast(`Planning failed: ${e}`, 'error', 15000, again);
   }
+  app.toast(`AI plan ready: ${app.snap?.chunks.length} chunks`);
+  // Steps arrive while the plan streams in; someone already reviewing a planned step stays there.
+  const here = app.view?.kind === 'chunk' ? app.chunk(app.view.id) : undefined;
+  const first = app.snap?.chunks.find((c) => app.chunkProgress(c).pending > 0) ?? app.snap?.chunks[0];
+  if (first && !replan && here?.origin.kind !== 'ai') go({ kind: 'chunk', id: first.id });
 }
 
 
-export function revealThread(t: { id: string; chunk: string | null; anchor: AnchorInput | null }) {
+/** Opens a conversation and shows its code: the step with its lines (its own step first, so a
+ *  conversation started in a step returns there), scrolled to them. Lines the view already shows stay
+ *  in it. Code no longer in the diff (outdated) shows the closest change of its file. */
+export function revealThread(t: { id: string; chunk: string | null; anchor: (AnchorInput & { outdated?: boolean }) | null }) {
   showConversation(t);
   const a = t.anchor;
-  if (t.chunk && app.chunk(t.chunk) && !(app.view?.kind === 'chunk' && app.view.id === t.chunk)) go({ kind: 'chunk', id: t.chunk });
-  if (a && !(a as { outdated?: boolean }).outdated) setTimeout(() => scrollToLine(a.path, a.side, a.start), 60);
+  const inStep = (id: string) => app.view?.kind === 'chunk' && app.view.id === id;
+  if (!a) {
+    if (t.chunk && app.chunk(t.chunk) && !inStep(t.chunk)) go({ kind: 'chunk', id: t.chunk });
+    return;
+  }
+  const shown = a.outdated ? !!nearestHunk(app.viewHunks, a) : anchorRows(app.viewHunks, a).length > 0;
+  if (!shown) {
+    const chunks = app.snap?.chunks ?? [];
+    const ordered = [...chunks.filter((c) => c.id === t.chunk), ...chunks.filter((c) => c.id !== t.chunk)];
+    const step = stepOfAnchor(ordered.map((c) => ({ id: c.id, hunks: app.chunkHunks(c) })), a, a.outdated);
+    if (step) {
+      if (!inStep(step)) go({ kind: 'chunk', id: step });
+    } else if (app.files.has(a.path)) go({ kind: 'file', path: a.path });
+    else if (t.chunk && app.chunk(t.chunk) && !inStep(t.chunk)) go({ kind: 'chunk', id: t.chunk });
+  }
+  showAnchor(a);
+}
+
+/** Scrolls the view to the anchor's lines, unfolding its file, and focuses their hunk. */
+function showAnchor(a: AnchorInput & { outdated?: boolean }) {
+  const rows = a.outdated ? [] : anchorRows(app.viewHunks, a);
+  const hunk = rows[0]?.hunk ?? nearestHunk(app.viewHunks, a)?.id ?? null;
+  if (!hunk) return;
+  app.focusedHunk = hunk;
+  if (app.collapsed[blockKey(a.path)]) setCollapsed(a.path, false);
+  scrollToRows(a.path, rows, `hunk-${hunk}`);
 }
 
 /** Throws away all progress for this review and goes back to the start screen, filled in with its choices. */

@@ -12,8 +12,10 @@ Review huge changes with AI assist.
 Usage: gicio [PATH | PR-URL] [--since REF] [--start] [--fresh]
 
   PATH          repository to review (default: the current directory)
-  PR-URL        GitHub pull request or GitLab merge request to review, fetched into a review copy
-                of its own (from the clone in the current directory when it is one)
+  PR-URL        GitHub pull request or GitLab merge request to review, in a review copy of its own
+                in ~/.gicio, fetched with the clone in the current directory when it is one (else
+                gicio clones the project into ~/.gicio/HOST/NAMESPACE/PROJECT). The progress is
+                kept per request, whatever directory gicio is started from
   --since REF   review everything since REF (a branch or commit) instead of uncommitted changes
   --start       start the review right away, skipping the start screen
   --fresh       ignore what is remembered: show the start screen with the default choices and do

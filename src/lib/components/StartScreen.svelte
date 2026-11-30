@@ -14,6 +14,7 @@
   import { stepCountReady } from '../step-count';
   const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
   import { macTitleBar } from '../title-bar';
+  import ActivityLogButton from './ActivityLogButton.svelte';
   import IntentField from './IntentField.svelte';
   import ReviewOptions from './ReviewOptions.svelte';
 
@@ -107,7 +108,7 @@
 
 <div class="start" class:in-window={inTauri}>
   <div class="start-card" class:mac-titlebar={macTitleBar} bind:this={card}>
-    <div class="row"><h1>gicio</h1><span class="spacer"></span><button class="ghost" onclick={() => (settings.open = true)} title="Settings">⚙ Settings</button></div>
+    <div class="row"><h1>gicio</h1><span class="spacer"></span><ActivityLogButton /><button class="ghost" onclick={() => (settings.open = true)} title="Settings">⚙ Settings</button></div>
 
     <div class="start-body">
       <div class="form-rows">

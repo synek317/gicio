@@ -1,11 +1,13 @@
 import { api, inTauri } from './api';
 import { currentChunkId, run } from './actions';
+import { retryJob } from './retry';
 import { app } from './state.svelte';
 import type { Finding, ReviewScope, Tool } from './types';
 
 export async function reviewWithAi(scope: ReviewScope, focus: string | null = null) {
   try {
-    await api.aiReview(scope, focus);
+    const job = await api.aiReview(scope, focus);
+    retryJob(job, () => reviewWithAi(scope, focus));
     app.toast('AI review started. Findings will appear next to the code and in To do.');
   } catch (e) {
     app.toast(String(e), 'error');

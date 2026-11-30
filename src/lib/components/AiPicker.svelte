@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { BackendForm } from '../backend-form';
+  import { effortApplies, type BackendForm } from '../backend-form';
   import type { PickerOption } from '../picker';
   import type { BackendKind, Effort } from '../types';
   import PickerColumn from './PickerColumn.svelte';
@@ -24,7 +24,8 @@
   const kinds = $derived<PickerOption[]>(KINDS.map((k) => ({ value: k.kind, label: k.label, badge: installed && k.kind !== 'custom' && k.kind !== 'none' && installed[k.kind] === false ? 'not installed' : undefined })));
   const modelOptions = $derived<PickerOption[]>([{ value: '', label: 'CLI default' }, ...models.map((m) => ({ value: m, label: m }))]);
   const effortOptions: PickerOption[] = [{ value: '', label: 'CLI default' }, ...EFFORTS.map((e) => ({ value: e, label: e }))];
-  const detail = $derived(none ? 'you review on your own, AI features are off' : custom ? form.command.trim() || 'no command yet' : `${form.model.trim() || 'default model'} · ${form.effort || 'default reasoning'}`);
+  const reasoning = $derived(effortApplies(form.kind, form.model));
+  const detail = $derived(none ? 'you review on your own, AI features are off' : custom ? form.command.trim() || 'no command yet' : `${form.model.trim() || 'default model'}${reasoning ? ` · ${form.effort || 'default reasoning'}` : ''}`);
 
   function pickKind(kind: string) {
     if (kind === form.kind) return;
@@ -44,7 +45,11 @@
       <PickerColumn heading="Reasoning" options={[]} value="" pick={() => {}} note="Not supported for custom commands." />
     {:else}
       <PickerColumn heading="Model" options={modelOptions} value={form.model} pick={(v) => (form.model = v)} other="other model…" />
-      <PickerColumn heading="Reasoning" options={effortOptions} value={form.effort} pick={(v) => (form.effort = v as Effort | '')} />
+      {#if reasoning}
+        <PickerColumn heading="Reasoning" options={effortOptions} value={form.effort} pick={(v) => (form.effort = v as Effort | '')} />
+      {:else}
+        <PickerColumn heading="Reasoning" options={[]} value="" pick={() => {}} note="With the auto model, Copilot picks the reasoning itself." />
+      {/if}
     {/if}
   {/snippet}
 </PickerField>

@@ -1,6 +1,7 @@
 use super::command::{prepare, Output};
 use super::events::{parse_claude, ClaudeEvent};
 use super::{AccessMode, AiBackend};
+use crate::activity::{Activity, ActivityKind};
 use crate::domain::RepoRoot;
 use anyhow::{anyhow, bail, Context, Result};
 use std::process::Stdio;
@@ -32,7 +33,19 @@ pub async fn run_with_text(backend: &AiBackend, repo: &RepoRoot, prompt: &str, m
     let prepared = prepare(backend, repo, prompt, mode, text.is_some())?;
     let mut cmd = prepared.cmd;
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
-    let mut child = cmd.spawn().with_context(|| format!("failed to start {}", backend.label()))?;
+    let act = Activity::of_tokio(ActivityKind::Ai, &cmd);
+    let mut child = match cmd.spawn() {
+        Ok(child) => child,
+        Err(e) => {
+            act.failed(format!("could not start: {e}"));
+            return Err(e).with_context(|| format!("failed to start {}", backend.label()));
+        }
+    };
+    // What the call reports goes to the activity journal as well.
+    let say = |line: String| {
+        act.output(&line);
+        log(line);
+    };
     let mut stdin = child.stdin.take().context("no stdin")?;
     if let Some(p) = prepared.stdin {
         stdin.write_all(p.as_bytes()).await?;
@@ -68,10 +81,12 @@ pub async fn run_with_text(backend: &AiBackend, repo: &RepoRoot, prompt: &str, m
                 if is_err {
                     stderr.push_str(&line);
                     stderr.push('\n');
-                    if !claude && !line.trim().is_empty() { log(line); }
+                    if !line.trim().is_empty() {
+                        if claude { act.output(&line) } else { say(line) }
+                    }
                 } else if claude {
                     match parse_claude(&line) {
-                        ClaudeEvent::Log(l) => log(l),
+                        ClaudeEvent::Log(l) => say(l),
                         ClaudeEvent::Text(t) => if let Some(f) = &text { f(&t) },
                         ClaudeEvent::Result(r) => result = Some(r),
                         ClaudeEvent::Nothing => {}
@@ -83,20 +98,23 @@ pub async fn run_with_text(backend: &AiBackend, repo: &RepoRoot, prompt: &str, m
                         f(&line);
                         f("\n");
                     }
-                    if !line.trim().is_empty() { log(line); }
+                    if !line.trim().is_empty() { say(line); }
                 }
             }
             _ = async { match cancel.as_mut() { Some(c) => { let _ = c.await; } None => std::future::pending::<()>().await } } => {
                 let _ = child.kill().await;
+                act.interrupted();
                 bail!("stopped by you");
             }
             _ = &mut deadline => {
                 let _ = child.kill().await;
+                act.failed("timed out");
                 bail!("AI call timed out");
             }
         }
     }
     let status = child.wait().await?;
+    act.exited(status);
 
     match prepared.output {
         Output::ClaudeStream => match result {

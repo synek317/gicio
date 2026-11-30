@@ -4,14 +4,14 @@ use crate::ai::AiBackend;
 use crate::diff::{load_diff, FileDiff, Hunk, Side};
 use crate::domain::{ChunkId, FilePath, GitRef, HunkId, ThreadId};
 use crate::stage::StageMode;
-use crate::store::StoreKey;
+use crate::store::{ReviewFile, StoreKey};
 use crate::{git, store};
 
 /// Below this share of common changed lines, a stored review is for a different change.
 const FRESH_BELOW: f64 = 0.2;
 use anyhow::{bail, Context, Result};
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub struct Session {
     pub state: ReviewState,
@@ -24,7 +24,7 @@ pub struct Session {
     pub notice: Option<String>,
     version: u64,
     undo: Vec<Vec<(LineKey, Option<Mark>)>>,
-    store_path: PathBuf,
+    store_path: ReviewFile,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -34,13 +34,24 @@ pub struct RefreshReport {
 }
 
 impl Session {
+    /// Opens the review of everything since `base` in the repository at `path`, continuing the one
+    /// kept in its git directory.
     pub fn open(path: &Path, base: GitRef, backend: AiBackend, stage_mode: StageMode) -> Result<Self> {
+        Self::open_stored(path, base, backend, stage_mode, None)
+    }
+
+    /// Like `open`, but the review is kept in `file` when given (reviews of pull requests).
+    pub fn open_stored(path: &Path, base: GitRef, backend: AiBackend, stage_mode: StageMode, file: Option<ReviewFile>) -> Result<Self> {
         let root = git::toplevel(path)?;
         let commit = git::resolve_commit(&root, &base)?;
-        let store_path = store::path_for(&root, &StoreKey::for_base(&base))?;
+        let in_repo = file.is_none();
+        let store_path = match file {
+            Some(file) => file,
+            None => ReviewFile::in_repo(&root, &StoreKey::for_base(&base))?,
+        };
         let mut restored = store::load(&store_path).unwrap_or(None);
-        if restored.is_none() {
-            restored = store::load(&store::legacy_path(&root, &commit)?).unwrap_or(None);
+        if restored.is_none() && in_repo {
+            restored = store::load(&ReviewFile::legacy(&root, &commit)?).unwrap_or(None);
         }
         let files = load_diff(&root, &commit, restored.as_ref().map(|s| s.diff_options).unwrap_or_default())?;
 
@@ -67,8 +78,10 @@ impl Session {
         }
 
         let resumed = restored.is_some();
-        let mut state = restored.unwrap_or_else(|| ReviewState::new(root, base.clone(), commit.clone(), backend.clone()));
+        let mut state = restored.unwrap_or_else(|| ReviewState::new(root.clone(), base.clone(), commit.clone(), backend.clone()));
         let was_staging = resumed && state.stage_mode == StageMode::Index;
+        // A review kept apart from its repository may come back in another copy of it.
+        state.repo = root;
         state.backend = backend;
         state.base_ref = base;
         state.base_commit = commit;
@@ -98,11 +111,21 @@ impl Session {
     /// Like `open`, but ignores what is stored for this scope: the previous review is moved aside,
     /// neither continued nor deleted.
     pub fn open_fresh(path: &Path, base: GitRef, backend: AiBackend, stage_mode: StageMode) -> Result<Self> {
+        Self::open_fresh_stored(path, base, backend, stage_mode, None)
+    }
+
+    /// Like `open_fresh`, but the review is kept in `file` when given (reviews of pull requests).
+    pub fn open_fresh_stored(path: &Path, base: GitRef, backend: AiBackend, stage_mode: StageMode, file: Option<ReviewFile>) -> Result<Self> {
         let root = git::toplevel(path)?;
-        let commit = git::resolve_commit(&root, &base)?;
-        let legacy = store::archive(&store::legacy_path(&root, &commit)?)?;
-        let archived = store::archive(&store::path_for(&root, &StoreKey::for_base(&base))?)?.or(legacy);
-        let mut session = Self::open(path, base, backend, stage_mode)?;
+        let archived = match &file {
+            Some(file) => store::archive(file)?,
+            None => {
+                let commit = git::resolve_commit(&root, &base)?;
+                let legacy = store::archive(&ReviewFile::legacy(&root, &commit)?)?;
+                store::archive(&ReviewFile::in_repo(&root, &StoreKey::for_base(&base))?)?.or(legacy)
+            }
+        };
+        let mut session = Self::open_stored(path, base, backend, stage_mode, file)?;
         session.notice = archived.map(|p| format!("Started fresh. The previous review is kept in {}.", p.display()));
         Ok(session)
     }
@@ -526,7 +549,7 @@ mod tests {
         assert_eq!(fresh.state.marks.status(&key), None);
         let kept = fresh.notice.clone().unwrap();
         let kept = kept.trim_start_matches("Started fresh. The previous review is kept in ").trim_end_matches('.');
-        assert!(store::load(Path::new(kept)).unwrap().unwrap().marks.status(&key).is_some());
+        assert!(store::load(&ReviewFile::new(std::path::PathBuf::from(kept)).unwrap()).unwrap().unwrap().marks.status(&key).is_some());
 
         let nothing_stored = dir.join(".git/gicio");
         std::fs::remove_dir_all(nothing_stored).unwrap();

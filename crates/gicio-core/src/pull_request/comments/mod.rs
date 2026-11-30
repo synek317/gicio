@@ -1,7 +1,7 @@
 //! Comments on a request: read from the forge into the review's discussions, and the reviewer's
 //! messages posted back. Both go through the forge's own CLI (`gh api`, `glab api`) and its sign-in.
 
-mod cli;
+pub(super) mod cli;
 mod discussion;
 mod github;
 mod gitlab;

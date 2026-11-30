@@ -11,7 +11,7 @@ use std::path::Path;
 /// A ref of the worktree alone (git keeps `refs/worktree/*` per worktree) marking where the
 /// review starts: the commit the request branched off. Being a ref, the review keeps its saved
 /// progress when the request gets new commits or is updated with its target branch.
-const BASE_REF: &str = "refs/worktree/gicio-base";
+pub(crate) const BASE_REF: &str = "refs/worktree/gicio-base";
 
 pub struct Checkout {
     pub root: RepoRoot,
@@ -55,12 +55,52 @@ pub fn check_out(source: &RepoRoot, dir: &Path, fetched: &Fetched, label: &str) 
 }
 
 /// The worktree in `dir`, when it is one (and not just a directory inside some other repository).
-fn existing(dir: &Path) -> Option<RepoRoot> {
+pub(crate) fn existing(dir: &Path) -> Option<RepoRoot> {
     let root = git::toplevel(dir).ok()?;
     let same = std::fs::canonicalize(root.path()).ok()? == std::fs::canonicalize(dir).ok()?;
     same.then_some(root)
 }
 
+/// The clone that the worktree in `dir` belongs to: new commits have to be fetched there for the
+/// worktree to check them out.
+pub(crate) fn owner(dir: &Path) -> Option<RepoRoot> {
+    let root = existing(dir)?;
+    let common = git::git_str(root.path(), &["rev-parse", "--path-format=absolute", "--git-common-dir"]).ok()?;
+    let common = Path::new(&common);
+    if common.file_name()? != ".git" {
+        return None;
+    }
+    RepoRoot::new(common.parent()?.to_path_buf()).ok()
+}
+
 fn has_local_changes(root: &RepoRoot) -> Result<bool> {
     Ok(!git::git(root.path(), &["status", "--porcelain"])?.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::process::Command;
+
+    fn git(dir: &Path, args: &[&str]) {
+        assert!(Command::new("git").current_dir(dir).args(args).status().unwrap().success(), "git {args:?}");
+    }
+
+    #[test]
+    fn a_review_copy_belongs_to_the_clone_it_was_made_from() {
+        let base = std::env::temp_dir().join(format!("gicio-test-owner-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let clone = base.join("proj");
+        std::fs::create_dir_all(&clone).unwrap();
+        git(&clone, &["init", "-q"]);
+        git(&clone, &["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "x"]);
+        let copy = base.join("proj@mr-1");
+        git(&clone, &["worktree", "add", "-q", "--detach", copy.to_str().unwrap()]);
+        let canon = |p: &Path| std::fs::canonicalize(p).unwrap();
+        assert_eq!(canon(owner(&copy).unwrap().path()), canon(&clone));
+        assert_eq!(canon(owner(&clone).unwrap().path()), canon(&clone));
+        assert!(owner(&base.join("missing")).is_none());
+        assert!(existing(&copy.join("sub")).is_none());
+        std::fs::remove_dir_all(&base).unwrap();
+    }
 }

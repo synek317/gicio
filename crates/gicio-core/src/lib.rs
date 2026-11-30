@@ -1,3 +1,4 @@
+pub mod activity;
 pub mod ai;
 pub mod diff;
 pub mod domain;
@@ -11,4 +12,5 @@ pub mod search;
 pub mod skip;
 pub mod stage;
 pub mod store;
+pub mod stored;
 pub mod tools;

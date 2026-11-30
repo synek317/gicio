@@ -1,6 +1,7 @@
 <script lang="ts">
   import { lspName } from '../lsp';
   import { app } from '../state.svelte';
+  import ActivityLogButton from './ActivityLogButton.svelte';
   import ActivityPanel from './ActivityPanel.svelte';
   import NoticesButton from './NoticesButton.svelte';
   import ProgressBar from './ProgressBar.svelte';
@@ -28,5 +29,6 @@
   {:else if app.lsp.state !== 'off'}
     <span class="lsp {app.lsp.state}" title={lspText}>{lspText}</span>
   {/if}
+  <ActivityLogButton />
   <NoticesButton />
 </footer>

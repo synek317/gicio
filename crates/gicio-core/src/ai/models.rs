@@ -1,9 +1,10 @@
-//! Which models an AI CLI accepts: Codex stores the list for the account, the others name some in
-//! what their `--help` says about `--model`.
+//! Which models an AI CLI accepts: Codex stores the list for the account, Copilot lists them in the
+//! help of its settings, and the others name some in what their `--help` says about `--model`.
 
-use super::codex_models;
+use super::{codex_models, copilot_models};
 use super::{login_path, resolve_program};
 use crate::process::async_command;
+use std::path::Path;
 use std::time::Duration;
 
 /// Arguments that print the help describing `--model`.
@@ -22,10 +23,20 @@ pub async fn detect_models(program: &str) -> Vec<String> {
         return models;
     }
     let Some(bin) = resolve_program(program) else { return Vec::new() };
-    let help = async_command(bin).args(help_args(program)).env("PATH", login_path()).output();
+    if program == "copilot"
+        && let Some(models) = copilot_models::models_in_config_help(&help_text(&bin, copilot_models::HELP_ARGS).await)
+    {
+        return models;
+    }
+    models_in_help(&help_text(&bin, help_args(program)).await)
+}
+
+/// What `bin args…` prints; empty when it fails or takes too long.
+async fn help_text(bin: &Path, args: &[&str]) -> String {
+    let help = async_command(bin).args(args).env("PATH", login_path()).output();
     match tokio::time::timeout(Duration::from_secs(5), help).await {
-        Ok(Ok(out)) => models_in_help(&String::from_utf8_lossy(&out.stdout)),
-        _ => Vec::new(),
+        Ok(Ok(out)) => String::from_utf8_lossy(&out.stdout).into_owned(),
+        _ => String::new(),
     }
 }
 

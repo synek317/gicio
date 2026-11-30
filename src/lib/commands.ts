@@ -1,4 +1,5 @@
 import { focusChat, plan, selectionAnchor, startOver } from './actions';
+import { activityLog } from './activity-log.svelte';
 import { api } from './api';
 import { implementRequirements, needsWork } from './intent-actions';
 import { ACTIONS } from './keymap';
@@ -41,6 +42,7 @@ export function commands(keybindings: Record<string, readonly string[]>): Comman
     app.aiOn && { id: 'description', group: 'Review', label: 'Description: what the change should do, and the check against it…', run: () => (app.descriptionOpen = true) },
     { id: 'reviewSettings', group: 'Review', label: 'Review settings… (base, staging, steps, AI)', run: () => (app.reviewSettingsOpen = true) },
     app.aiOn && s.plannedByAi && !s.planning && { id: 'replan', group: 'Review', label: 'Re-plan remaining steps', run: () => plan(true, s.stepCount) },
+    { id: 'activityLog', group: 'Review', label: 'Activity log: what runs in the background (AI, gh/glab, git…)', run: () => activityLog.toggle() },
     { id: 'export', group: 'Review', label: 'Export review as markdown…', run: exportReview },
     !!s.pullRequest && { id: 'syncComments', group: 'Review', label: `Get new comments from the ${requestKind()}`, run: () => syncComments() },
     { id: 'startOver', group: 'Review', label: 'Start over…', run: startOver },

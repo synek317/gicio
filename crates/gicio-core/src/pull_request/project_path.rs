@@ -33,9 +33,14 @@ impl ProjectPath {
         self.0.eq_ignore_ascii_case(&other.0)
     }
 
-    /// Nested directories, one per segment.
+    /// Nested directories, one per segment, as written in the URL.
     pub fn dir(&self) -> PathBuf {
         self.0.split('/').collect()
+    }
+
+    /// Like `dir`, but the same for every way of writing the path (forges ignore case).
+    pub fn key_dir(&self) -> PathBuf {
+        self.0.to_ascii_lowercase().split('/').collect()
     }
 }
 
@@ -55,6 +60,7 @@ mod tests {
         let p = ProjectPath::new("group/sub/my.project").unwrap();
         assert_eq!(p.name(), "my.project");
         assert_eq!(p.dir(), PathBuf::from("group").join("sub").join("my.project"));
+        assert_eq!(ProjectPath::new("Group/My.Project").unwrap().key_dir(), PathBuf::from("group").join("my.project"));
         assert!(p.same_as(&ProjectPath::new("Group/Sub/My.Project").unwrap()));
     }
 

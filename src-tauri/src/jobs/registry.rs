@@ -108,6 +108,15 @@ impl Jobs {
         rx
     }
 
+    /// Ends the job with the status `res` calls for; a failure's reason becomes the last log line.
+    pub fn finish<T>(&self, app: &AppHandle, id: &JobId, res: &Result<T, String>) {
+        let status = super::simple::status_of(res);
+        if let (JobStatus::Failed, Err(e)) = (status, res) {
+            self.log(app, id, e.clone());
+        }
+        self.set_status(app, id, status);
+    }
+
     pub fn log(&self, app: &AppHandle, id: &JobId, line: String) {
         {
             let mut i = self.inner.lock().unwrap();

@@ -1,4 +1,4 @@
-use crate::jobs::{run_ai_job, JobKind};
+use crate::jobs::{run_added_ai_job, run_ai_job, JobId, JobKind, JobStatus};
 use crate::publish::publish;
 use crate::state::AppState;
 use gicio_core::ai::{self, AccessMode};
@@ -80,8 +80,9 @@ pub enum ReviewScope {
 }
 
 /// The AI reviews the whole change, one step, one file or selected lines and reports findings.
+/// Returns the job doing it, so the UI can offer to run it again when it fails.
 #[tauri::command]
-pub fn ai_review(app: AppHandle, state: State<'_, AppState>, scope: ReviewScope, focus: Option<String>) -> Result<(), String> {
+pub fn ai_review(app: AppHandle, state: State<'_, AppState>, scope: ReviewScope, focus: Option<String>) -> Result<JobId, String> {
     let s = state.session()?;
     let (refs, title, focus): (Vec<HunkRef>, String, Option<String>) = match scope {
         ReviewScope::All => (s.files.iter().flat_map(|f| f.hunks.iter().map(HunkRef::of)).collect(), "AI review of the whole change".into(), focus),
@@ -115,8 +116,10 @@ pub fn ai_review(app: AppHandle, state: State<'_, AppState>, scope: ReviewScope,
     let prompt = ai::build_ai_review_prompt(&s, &refs, focus.as_deref(), &state.settings.instructions());
     let (backend, repo) = (s.state.backend.clone(), s.state.repo.clone());
     drop(s);
+    let job = state.jobs.add(&app, JobKind::AiReview, title.clone(), None, JobStatus::Queued);
+    let id = job.clone();
     tauri::async_runtime::spawn(async move {
-        let res = run_ai_job(&app, JobKind::AiReview, &title, &backend, &repo, &prompt, AccessMode::ReadOnly).await;
+        let res = run_added_ai_job(&app, &job, &backend, &repo, &prompt, AccessMode::ReadOnly).await;
         let state = app.state::<AppState>();
         let Ok(mut s) = state.session() else { return };
         let note = match res.as_deref().map(ai::parse_ai_review) {
@@ -127,7 +130,7 @@ pub fn ai_review(app: AppHandle, state: State<'_, AppState>, scope: ReviewScope,
         s.state.chat.push(Message::new(Author::System, MessageKind::Text, note));
         publish(&app, &s);
     });
-    Ok(())
+    Ok(id)
 }
 
 #[tauri::command]

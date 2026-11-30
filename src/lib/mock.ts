@@ -123,6 +123,33 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
       t.remote ??= { kind: 'gitHubReview', root: 900 + args.message };
       return bump();
     }
+    case 'pull_request_hand_back_info': {
+      // `?fork` simulates a request from a fork that allows no edits; `?nochanges` a clean review copy.
+      const q = new URLSearchParams(location.search);
+      const url = s.pullRequest?.url ?? '';
+      const gitlab = url.includes('/-/merge_requests/');
+      const n = url.match(/(\d+)$/)?.[1] ?? '1';
+      const project = url.replace(/^https?:\/\/[^/]+\//, '').replace(/\/(-\/merge_requests|pull)\/\d+$/, '');
+      return {
+        label: gitlab ? `MR !${n}` : `PR #${n}`,
+        forge: gitlab ? 'gitlab' : 'github',
+        changes: q.has('nochanges') ? [] : [{ path: 'src/Warehouse.cs', kind: 'modified' }, { path: 'src/TransferTests.cs', kind: 'added' }],
+        source: q.has('fork') ? { project: 'someone/fork', branch: 'transfers', fork: true, writable: false, open: true } : { project, branch: 'feature/transfers', fork: false, writable: true, open: true },
+        sourceError: null,
+        suggestedBranch: `review/${gitlab ? 'mr' : 'pr'}-${n}`,
+      };
+    }
+    case 'hand_back_pull_request': {
+      // Nothing leaves the browser: the mock only says what the backend would have done.
+      const done: string[] = [];
+      const c = args.plan.changes;
+      if (c?.kind === 'pushToSource') done.push('Mock: pushed abc12345 to feature/transfers');
+      if (c?.kind === 'newRequest') done.push(`Mock: pushed abc12345 to the new branch ${c.branch}`, `Mock: opened a request into feature/transfers`);
+      if (args.plan.verdict) done.push(`Mock: ${args.plan.verdict.verdict}${args.plan.verdict.note ? ' with a comment' : ''}`);
+      if (new URLSearchParams(location.search).has('handbackfail')) throw new Error(`${done[0] ?? 'Nothing done'}. But then: mock failure`);
+      (window as any).__handBack = args.plan;
+      return { done, snapshot: bump() };
+    }
     case 'create_thread': {
       const id = `t${s.threads.length + 100}`;
       s.threads.push({ id, chunk: args.chunk, anchor: args.anchor ? { ...args.anchor, excerpt: '' } : null, status: 'open', allowEdits: args.allowEdits, messages: [], busy: false });
@@ -187,7 +214,7 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
       return '# Review (mock)';
     case 'ai_review':
       mockAiReview(s);
-      return null;
+      return 'mock-job';
     case 'apply_suggestion':
       s.findings = s.findings.map((f) => (f.id === args.id ? { ...f, status: 'fixed' } : f));
       return bump();

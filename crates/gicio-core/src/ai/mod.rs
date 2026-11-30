@@ -3,6 +3,7 @@ mod ask_prompt;
 mod backend;
 mod chat_prompt;
 mod codex_models;
+mod copilot_models;
 mod commit_prompt;
 mod extra;
 mod overview;

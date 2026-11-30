@@ -1,5 +1,6 @@
 use super::tail::tail;
 use super::ToolDiagnostic;
+use crate::activity::{self, ActivityKind};
 use crate::ai::{login_path, resolve_program};
 use crate::domain::{FilePath, RepoRoot};
 use crate::process::async_command;
@@ -12,7 +13,7 @@ async fn cargo(root: &RepoRoot, args: &[&str]) -> Result<std::process::Output> {
         bail!("not a Cargo project (no Cargo.toml at the repository root)");
     }
     let cargo = resolve_program("cargo").context("cargo not found: install Rust (https://rustup.rs)")?;
-    async_command(cargo).args(args).current_dir(root.path()).env("PATH", login_path()).output().await.context("failed to run cargo")
+    activity::output_async(ActivityKind::Tool, async_command(cargo).args(args).current_dir(root.path()).env("PATH", login_path())).await.context("failed to run cargo")
 }
 
 pub async fn cargo_fmt(root: &RepoRoot) -> Result<()> {

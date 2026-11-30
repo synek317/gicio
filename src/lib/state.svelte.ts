@@ -219,9 +219,10 @@ class AppState {
     return this.jobs.findLast((j) => j.thread === thread && (j.status === 'running' || j.status === 'queued'));
   }
 
-  /** `ms`: how long it pops up in the corner; it stays in the notification list until dismissed. */
-  toast(text: string, kind: NoticeKind = 'info', ms?: number) {
-    notifications.push(text, kind, ms);
+  /** `ms`: how long it pops up in the corner; it stays in the notification list until dismissed.
+   *  `retry` runs the failed step again. */
+  toast(text: string, kind: NoticeKind = 'info', ms?: number, retry?: () => void) {
+    notifications.push(text, kind, ms, retry);
   }
 }
 

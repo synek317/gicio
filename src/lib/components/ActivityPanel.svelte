@@ -1,6 +1,8 @@
 <script lang="ts">
   import { revealThread } from '../actions';
   import { api } from '../api';
+  import { effortApplies } from '../backend-form';
+  import { retryOf } from '../retry';
   import { app } from '../state.svelte';
   import type { JobInfo, JobKind } from '../types';
   import JobLog from './JobLog.svelte';
@@ -9,7 +11,7 @@
   // what the AI is doing and has done, with the way to change the AI, instead of taking room in the
   // discussions.
   const b = $derived(app.snap?.backend);
-  const aiText = $derived(b ? `${b.engine.kind}${b.model ? ` · ${b.model}` : ''}${b.effort ? ` · ${b.effort}` : ''}` : '');
+  const aiText = $derived(b ? `${b.engine.kind}${b.model ? ` · ${b.model}` : ''}${b.effort && effortApplies(b.engine.kind, b.model ?? '') ? ` · ${b.effort}` : ''}` : '');
   const instructions = $derived(app.snap?.instructions.length ?? 0);
   const active = $derived(app.jobs.filter((j) => j.status === 'running' || j.status === 'queued'));
   const recent = $derived(app.jobs.filter((j) => j.status !== 'running' && j.status !== 'queued').slice(-8).reverse());
@@ -66,6 +68,7 @@
                 <button class="link job-title" onclick={() => openJob(j)} title={j.title}>{j.title}</button>
                 <button class="ghost small" onclick={() => (open[j.id] = !open[j.id])} title="Show what the AI did">log</button>
                 <span class="badge st-{j.status}">{j.status}</span>
+                {#if retryOf(j, app.jobs)}{@const retry = retryOf(j, app.jobs)!}<button class="small" onclick={() => ((show = false), retry())} title="Run this step again, with the current AI and model (change them first with Change…)">Retry</button>{/if}
               </div>
               {#if open[j.id]}<JobLog job={j} lines={14} />{/if}
             </div>

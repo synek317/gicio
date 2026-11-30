@@ -36,6 +36,14 @@
     return run(api.sendMessage(thread.id, text, mode, edits));
   }
 
+  /** Picking a conversation shows its code too; clicks on its controls (or inside the one already
+   *  picked) only pick it, so replying or selecting text does not move the diff. */
+  function pick(e: MouseEvent) {
+    const control = (e.target as HTMLElement).closest('button, a, input, textarea, select, [contenteditable]');
+    if (active || control) app.activeThread = thread.id;
+    else revealThread(thread);
+  }
+
   function setStatus(e: MouseEvent, status: Thread['status']) {
     e.stopPropagation();
     run(api.setThreadStatus(thread.id, status));
@@ -43,7 +51,7 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="card thread {thread.status}" class:active onclick={() => (app.activeThread = thread.id)}>
+<div class="card thread {thread.status}" class:active onclick={pick}>
   <header class="thread-head">
     <button class="ghost chevron" onclick={(e) => { e.stopPropagation(); collapsed = !collapsed; }} title={collapsed ? 'Expand' : 'Collapse'}>{collapsed ? '▸' : '▾'}</button>
     <button class="link anchor" class:gone={a?.outdated} onclick={() => revealThread(thread)} title={a?.outdated ? 'This code has changed or been removed' : 'Show in the diff'}>

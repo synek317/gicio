@@ -11,7 +11,7 @@
   const MODELS: Record<Exclude<BackendKind, 'none'>, string[]> = {
     claude: ['fable', 'opus', 'sonnet', 'haiku'],
     codex: ['gpt-6.1-sol', 'gpt-6-astra', 'gpt-6.1-terra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna'],
-    copilot: ['claude-sonnet-4.5', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna'],
+    copilot: ['auto', 'claude-sonnet-5.5', 'claude-opus-5.5', 'gpt-6.1-sol', 'gpt-5.6-sol'],
     custom: [],
   };
   let detected = $state<Partial<Record<BackendKind, string[]>>>({});
@@ -20,12 +20,14 @@
     if (kind === 'custom' || kind === 'none' || detected[kind]) return;
     api.aiModels(kind).then((m) => (detected = { ...detected, [kind]: m })).catch(() => {});
   });
-  // Codex gives the full list for the account, so models it dropped must not linger; the help of the
-  // other CLIs only names examples.
+  // Codex (the list for the account) and Copilot (the list in its settings help) give every model
+  // they accept, so models they dropped must not linger; the help of Claude only names examples.
+  const FULL_LIST: BackendKind[] = ['codex', 'copilot'];
   const models = $derived.by(() => {
     if (form.kind === 'none') return [];
-    if (form.kind === 'codex' && detected.codex?.length) return detected.codex;
-    return [...new Set([...(detected[form.kind] ?? []), ...MODELS[form.kind]])];
+    const found = detected[form.kind] ?? [];
+    if (FULL_LIST.includes(form.kind) && found.length) return found;
+    return [...new Set([...found, ...MODELS[form.kind]])];
   });
 
   /** How to get each CLI; they sign in with your own account (Codex: your ChatGPT plan). */

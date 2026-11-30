@@ -1,6 +1,7 @@
 //! `gh api` and `glab api`: REST calls with the CLI's own sign-in, so gicio never handles tokens.
 
 use super::super::{Forge, PullRequestUrl};
+use crate::activity::{self, ActivityKind};
 use crate::ai::{login_path, resolve_program};
 use crate::process::sync_command;
 use anyhow::{bail, Context, Result};
@@ -10,8 +11,8 @@ use std::process::Stdio;
 
 fn missing(forge: Forge) -> String {
     match forge {
-        Forge::GitHub => "Comments need the GitHub CLI: install gh (https://cli.github.com) and sign in with `gh auth login`.".into(),
-        Forge::GitLab => "Comments need the GitLab CLI: install glab (https://gitlab.com/gitlab-org/cli) and sign in with `glab auth login`.".into(),
+        Forge::GitHub => "This needs the GitHub CLI: install gh (https://cli.github.com) and sign in with `gh auth login`.".into(),
+        Forge::GitLab => "This needs the GitLab CLI: install glab (https://gitlab.com/gitlab-org/cli) and sign in with `glab auth login`.".into(),
     }
 }
 
@@ -19,8 +20,8 @@ fn missing(forge: Forge) -> String {
 fn api(pr: &PullRequestUrl, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>> {
     let forge = pr.forge();
     let program = resolve_program(forge.cli()).with_context(|| missing(forge))?;
-    let mut child = sync_command(program)
-        .arg("api")
+    let mut cmd = sync_command(program);
+    cmd.arg("api")
         .args(["--hostname", pr.host().as_str()])
         .args(args)
         .env("PATH", login_path())
@@ -28,13 +29,15 @@ fn api(pr: &PullRequestUrl, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u
         .env("NO_COLOR", "1")
         .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .with_context(|| format!("failed to run {}", forge.cli()))?;
-    if let Some(body) = input {
-        child.stdin.take().context("no stdin")?.write_all(body)?;
-    }
-    let out = child.wait_with_output()?;
+        .stderr(Stdio::piped());
+    let out = activity::run_sync(ActivityKind::Forge, &mut cmd, |c| {
+        let mut child = c.spawn()?;
+        if let Some(body) = input {
+            child.stdin.take().ok_or_else(|| std::io::Error::other("no stdin"))?.write_all(body)?;
+        }
+        child.wait_with_output()
+    })
+    .with_context(|| format!("failed to run {}", forge.cli()))?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
         let hint = if err.contains("auth login") || err.contains("401") || err.contains("not logged") { format!(" Sign in with `{} auth login`.", forge.cli()) } else { String::new() };

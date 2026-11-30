@@ -3,6 +3,7 @@
 //! target branch is taken from git alone.
 
 use super::{Forge, PullRequestUrl};
+use crate::activity::{self, ActivityKind};
 use crate::ai::{login_path, resolve_program};
 use crate::domain::GitRef;
 use crate::process::sync_command;
@@ -46,7 +47,9 @@ pub fn fetch(pr: &PullRequestUrl) -> Option<Metadata> {
         Forge::GitHub => vec!["pr", "view", &url, "--json", "title,body,baseRefName"],
         Forge::GitLab => vec!["mr", "view", &number, "--repo", &project, "--output", "json"],
     };
-    let out = sync_command(cli).args(&args).env("PATH", login_path()).env("GH_PROMPT_DISABLED", "1").env("NO_COLOR", "1").stdin(Stdio::null()).output().ok()?;
+    let mut cmd = sync_command(cli);
+    cmd.args(&args).env("PATH", login_path()).env("GH_PROMPT_DISABLED", "1").env("NO_COLOR", "1").stdin(Stdio::null());
+    let out = activity::output_sync(ActivityKind::Forge, &mut cmd).ok()?;
     out.status.success().then(|| parse(pr.forge(), &out.stdout)).flatten()
 }
 

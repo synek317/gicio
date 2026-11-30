@@ -55,10 +55,11 @@ impl Session {
         text.lines().skip(start.saturating_sub(1) as usize).take((end.max(start) - start + 1) as usize).collect::<Vec<_>>().join("\n")
     }
 
+    /// `path` names the file in the diff; on the old side a renamed file is read by its old name.
     fn committed_text(&self, path: &FilePath, side: Side) -> Option<String> {
-        let commit = match side {
-            Side::Old => self.state.base_commit.clone(),
-            Side::New => git::resolve_commit(&self.state.repo, &GitRef::new("HEAD").ok()?).ok()?,
+        let (commit, path) = match side {
+            Side::Old => (self.state.base_commit.clone(), self.file(path).and_then(|f| f.old_path.as_ref()).unwrap_or(path)),
+            Side::New => (git::resolve_commit(&self.state.repo, &GitRef::new("HEAD").ok()?).ok()?, path),
         };
         String::from_utf8(git::show_file(&self.state.repo, &commit, path).ok()?).ok()
     }
@@ -91,7 +92,7 @@ impl Session {
             bail!("The code of this discussion has changed, so it has no place on the pull request any more.");
         }
         let old_path = self.file(&a.path).and_then(|f| f.old_path.clone());
-        let base = self.committed_text(old_path.as_ref().unwrap_or(&a.path), Side::Old).unwrap_or_default();
+        let base = self.committed_text(&a.path, Side::Old).unwrap_or_default();
         let head = self.committed_text(&a.path, Side::New).unwrap_or_default();
         let start = match a.side {
             Side::Old => a.start,

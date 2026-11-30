@@ -1,10 +1,13 @@
 <script lang="ts">
+  import { activityLog } from '../activity-log.svelte';
   import { settings } from '../app-settings.svelte';
+  import ActivityLog from './ActivityLog.svelte';
   import SettingsModal from './SettingsModal.svelte';
   import BlankLinesPrompt from './BlankLinesPrompt.svelte';
   import RenameDialog from './RenameDialog.svelte';
   import LspPrompt from './LspPrompt.svelte';
   import FinishDialog from './FinishDialog.svelte';
+  import PullRequestFinishDialog from './PullRequestFinishDialog.svelte';
   import CommandPalette from './CommandPalette.svelte';
   import ReviewSettingsModal from './ReviewSettingsModal.svelte';
   import DescriptionModal from './DescriptionModal.svelte';
@@ -36,12 +39,13 @@
 {/if}
 
 {#if app.menu}<ContextMenu />{/if}
+{#if activityLog.open}<ActivityLog />{/if}
 
 {#if settings.open}<SettingsModal />{/if}
 {#if app.blankPrompt}<BlankLinesPrompt />{/if}
 {#if app.rename}<RenameDialog />{/if}
 {#if lspPromptShown()}<LspPrompt />{/if}
-{#if app.showFinish && app.snap}<FinishDialog />{/if}
+{#if app.showFinish && app.snap}{#if app.snap.pullRequest}<PullRequestFinishDialog />{:else}<FinishDialog />{/if}{/if}
 {#if app.reviewSettingsOpen && app.snap}<ReviewSettingsModal close={() => (app.reviewSettingsOpen = false)} />{/if}
 {#if app.descriptionOpen && app.snap}<DescriptionModal />{/if}
 {#if palette.open && app.snap}<CommandPalette />{/if}

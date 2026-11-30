@@ -77,11 +77,7 @@ async fn plan_and_apply(app: AppHandle, state: State<'_, AppState>, replan: bool
         Box::new(move |step| show(&app, &app.state::<AppState>(), &keep, &extra, &mut progress.lock().unwrap(), Some(step)))
     };
     let result = ai::plan(req, Jobs::sink(&app, &job), on_step, Some(cancel)).await;
-    state.jobs.set_status(&app, &job, match &result {
-        Ok(_) => JobStatus::Done,
-        Err(e) if e.to_string().contains("stopped") => JobStatus::Cancelled,
-        Err(_) => JobStatus::Failed,
-    });
+    state.jobs.finish(&app, &job, &result.as_ref().map_err(err));
     let mut s = state.session()?;
     s.planning = false;
     let mut progress = progress.lock().unwrap();

@@ -1,4 +1,5 @@
 use crate::commands::lsp::start_lsp;
+use crate::commands::pull_request::gicio_home;
 use crate::publish::{err, publish};
 use crate::state::AppState;
 use gicio_core::ai::AiBackend;
@@ -14,9 +15,14 @@ const MAX_PEEK_BYTES: u64 = 4 * 1024 * 1024;
 
 #[tauri::command]
 pub async fn open_session(app: AppHandle, state: State<'_, AppState>, repo: PathBuf, base: GitRef, backend: AiBackend, stage_mode: StageMode, intent: Option<ChangeIntent>, fresh: bool, pull_request: Option<PullRequestInfo>) -> Result<Snapshot, String> {
+    // A request's review belongs to the request, whichever clone its review copy was made from.
+    let file = match &pull_request {
+        Some(pr) => Some(gicio_home(&app)?.progress(&pr.url).map_err(err)?),
+        None => None,
+    };
     let session = tauri::async_runtime::spawn_blocking(move || {
-        let open = if fresh { Session::open_fresh } else { Session::open };
-        let mut session = open(&repo, base, backend, stage_mode)?;
+        let open = if fresh { Session::open_fresh_stored } else { Session::open_stored };
+        let mut session = open(&repo, base, backend, stage_mode, file)?;
         // Without a new description the review keeps the one it has.
         if intent.is_some() {
             session.set_intent(intent)?;

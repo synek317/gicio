@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import type { FileSplit, SearchQuery, SearchResults, LaunchArgs, DiffOptions, FileDiff, FindingStatus, FinishAction, RequirementStatus, ReviewScope, StageMode, Symbol, Tool, AiBackend, AnchorInput, FileTexts, JobInfo, LineKey, LspStatus, MarkStatus, PreparedPullRequest, PullRequestInfo, SendMode, Snapshot, SourceLocation, StepCount, ThreadStatus } from './types';
+import type { FileSplit, SearchQuery, SearchResults, LaunchArgs, DiffOptions, FileDiff, FindingStatus, FinishAction, RequirementStatus, ReviewScope, StageMode, Symbol, Tool, AiBackend, AnchorInput, FileTexts, HandBackInfo, HandBackPlan, JobInfo, LineKey, LspStatus, MarkStatus, PreparedPullRequest, PullRequestInfo, SendMode, Snapshot, SourceLocation, StepCount, ThreadStatus } from './types';
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -15,6 +15,9 @@ export const api = {
   preparePullRequest: (url: string, candidates: string[]) => call<PreparedPullRequest>('prepare_pull_request', { url, candidates }),
   syncPullRequestComments: () => call<{ added: number; snapshot: Snapshot }>('sync_pull_request_comments'),
   postToPullRequest: (thread: string, message: number) => call<Snapshot>('post_to_pull_request', { thread, message }),
+  pullRequestHandBackInfo: () => call<HandBackInfo>('pull_request_hand_back_info'),
+  /** Acts on the forge (push, approve, new request): only after the reviewer confirmed it. */
+  handBackPullRequest: (plan: HandBackPlan) => call<{ done: string[]; snapshot: Snapshot }>('hand_back_pull_request', { plan }),
   getSession: () => call<Snapshot>('get_session'),
   launchArgs: () => call<LaunchArgs | null>('launch_args'),
   refresh: () => call<Snapshot>('refresh'),
@@ -41,7 +44,8 @@ export const api = {
   clearChat: () => call<Snapshot>('clear_chat'),
   resolveLater: () => call<Snapshot>('resolve_later'),
   exportReview: () => call<string>('export_review'),
-  aiReview: (scope: ReviewScope, focus: string | null) => call<void>('ai_review', { scope, focus }),
+  /** Starts the review in the background; the id of the job doing it. */
+  aiReview: (scope: ReviewScope, focus: string | null) => call<string>('ai_review', { scope, focus }),
   setFindingsStatus: (ids: string[], status: FindingStatus) => call<Snapshot>('set_findings_status', { ids, status }),
   fixFindings: (ids: string[]) => call<Snapshot>('fix_findings', { ids }),
   applySuggestion: (id: string, after: string | null) => call<Snapshot>('apply_suggestion', { id, after }),

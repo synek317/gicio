@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api, onJobs, onSession, onWorktreeChanged } from '$lib/api';
+  import { updateJobs } from '$lib/retry';
   import { handleKey } from '$lib/hotkeys';
   import { pollLspStatus } from '$lib/lsp';
   import { handlePathLinks } from '$lib/path-links';
@@ -20,8 +21,8 @@
     const off = onSession((s) => app.snap && app.applySnapshot(s));
     const stop = pollLspStatus();
     const offPathLinks = handlePathLinks();
-    const offJobs = onJobs((j) => (app.jobs = j), (id, line) => app.jobLog(id, line));
-    api.listJobs().then((j) => (app.jobs = j)).catch(() => {});
+    const offJobs = onJobs(updateJobs, (id, line) => app.jobLog(id, line));
+    api.listJobs().then(updateJobs).catch(() => {});
     const offDisk = onWorktreeChanged((files) => {
       const list = files.slice(0, 3).join(', ') + (files.length > 3 ? ` and ${files.length - 3} more` : '');
       app.toast(`Changed on disk: ${list}. The diff is updated; new code is in a step at the end.`, 'info', 6000);

@@ -20,6 +20,7 @@ pub fn run() {
         .setup(|app| {
             use tauri::Manager;
             app.state::<AppState>().settings.load(app.handle());
+            commands::activity::forward_to(app.handle().clone());
             dock_icon::set_dock_icon();
             Ok(())
         })
@@ -31,6 +32,8 @@ pub fn run() {
             commands::pull_request::prepare_pull_request,
             commands::pull_request::sync_pull_request_comments,
             commands::pull_request::post_to_pull_request,
+            commands::pull_request::pull_request_hand_back_info,
+            commands::pull_request::hand_back_pull_request,
             commands::session::file_texts,
             commands::session::read_file,
             commands::session::reset_review,
@@ -87,6 +90,8 @@ pub fn run() {
             commands::lsp::lsp_definition,
             commands::lsp::lsp_references,
             commands::search::search_project,
+            commands::activity::activity_log,
+            commands::activity::clear_activity_log,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -104,10 +104,13 @@ fn convert(d: Discussion, head: &CommitId) -> Option<RemoteDiscussion> {
     Some(RemoteDiscussion { thread: RemoteThread::GitLabDiscussion { id }, anchor, resolved, notes })
 }
 
+/// The review names a file by its path in the request's latest commit on both sides (as GitHub
+/// does), so a renamed file's old-side lines stay with its diff.
 fn anchor(p: &Position, head: &CommitId) -> Option<RemoteAnchor> {
-    let (side, end, path) = match (p.new_line, p.old_line) {
-        (Some(l), _) => (Side::New, l, p.new_path.as_deref()?),
-        (None, Some(l)) => (Side::Old, l, p.old_path.as_deref().or(p.new_path.as_deref())?),
+    let path = p.new_path.as_deref().or(p.old_path.as_deref())?;
+    let (side, end) = match (p.new_line, p.old_line) {
+        (Some(l), _) => (Side::New, l),
+        (None, Some(l)) => (Side::Old, l),
         (None, None) => return None,
     };
     let start = p.line_range.as_ref().and_then(|r| if side == Side::New { r.start.new_line } else { r.start.old_line }).unwrap_or(end).min(end);
@@ -184,6 +187,12 @@ mod tests {
         assert_eq!(d[0].notes.len(), 1);
         assert!(d[1].anchor.is_none() && !d[1].resolved);
         assert!(d[2].anchor.as_ref().unwrap().outdated);
+    }
+
+    #[test]
+    fn removed_lines_of_renamed_files_use_the_new_name() {
+        let p: Position = serde_json::from_str(r#"{"head_sha":null,"old_path":"old.go","new_path":"new.go","old_line":7,"new_line":null}"#).unwrap();
+        assert_eq!(anchor(&p, &head()), Some(RemoteAnchor { path: FilePath::new("new.go").unwrap(), side: Side::Old, start: 7, end: 7, outdated: false }));
     }
 
     #[test]
