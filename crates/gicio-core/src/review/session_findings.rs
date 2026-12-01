@@ -2,7 +2,7 @@ use super::{Finding, FindingId, FindingSource, FindingStatus, Session, Severity}
 use crate::ai::RawFinding;
 use crate::diff::Side;
 use crate::domain::FilePath;
-use crate::tools::ToolDiagnostic;
+use crate::tools::{CommandName, ToolDiagnostic};
 use std::collections::HashSet;
 
 fn severity(s: Option<&str>) -> Severity {
@@ -50,13 +50,15 @@ impl Session {
             code,
             outdated: false,
             suggestion: if side == Side::New { r.suggestion.clone() } else { None },
+            command: None,
         });
         true
     }
 
-    /// Replaces all findings of a tool (clippy, dotnet build); only those in changed files are kept.
-    pub fn set_tool_findings(&mut self, source: FindingSource, diags: Vec<ToolDiagnostic>) -> usize {
-        self.state.findings.retain(|f| f.source != source);
+    /// Replaces all findings of a tool (clippy, dotnet build, one of the reviewer's commands); only
+    /// those in changed files are kept.
+    pub fn set_tool_findings(&mut self, source: FindingSource, command: Option<&CommandName>, diags: Vec<ToolDiagnostic>) -> usize {
+        self.state.findings.retain(|f| !(f.source == source && f.command.as_ref() == command));
         let mut n = 0;
         let diags: Vec<ToolDiagnostic> = diags.into_iter().filter(|d| self.changed(&d.path)).collect();
         for d in diags {
@@ -76,6 +78,7 @@ impl Session {
                 code,
                 outdated: false,
                 suggestion: None,
+                command: command.cloned(),
             });
             n += 1;
         }

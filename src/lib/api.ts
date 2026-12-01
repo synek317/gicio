@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { toAppError } from './app-error';
-import type { FileSplit, SearchQuery, SearchResults, LaunchArgs, DiffOptions, FileDiff, FindingStatus, FinishAction, RequirementStatus, ReviewScope, StageMode, Symbol, Tool, AiBackend, AnchorInput, FileTexts, HandBackInfo, HandBackPlan, HandedBack, JobInfo, LineKey, LspStatus, MarkStatus, PreparedPullRequest, PullRequestInfo, SendMode, Snapshot, SourceLocation, StepCount, ThreadStatus } from './types';
+import type { FileSplit, SearchQuery, SearchResults, LaunchArgs, DiffOptions, FileDiff, FindingStatus, FinishAction, RequirementStatus, ReviewScope, StageMode, Symbol, Tool, AiBackend, AnchorInput, FileTexts, HandBackInfo, HandBackPlan, HandedBack, JobInfo, LineKey, LspStatus, MarkStatus, PreparedPullRequest, PullRequestInfo, SendMode, Snapshot, SourceLocation, CommandReport, StepCount, ThreadStatus } from './types';
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -67,6 +67,8 @@ export const api = {
   finishReview: (action: FinishAction, message: string | null) => call<[string, Snapshot]>('finish_review', { action, message }),
   quitApp: () => call<void>('quit_app'),
   runTool: (tool: Tool) => call<string>('run_tool', { tool }),
+  /** Runs the reviewer's command of that name (from the saved settings) as a job they can stop. */
+  runProjectCommand: (name: string) => call<CommandReport>('run_project_command', { name }),
   setDiffOptions: (options: DiffOptions) => call<Snapshot>('set_diff_options', { options }),
   setStageMode: (mode: StageMode) => call<Snapshot>('set_stage_mode', { mode }),
   planByFiles: (split: FileSplit) => call<Snapshot>('plan_by_files', { split }),

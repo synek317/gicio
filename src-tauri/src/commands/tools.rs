@@ -39,7 +39,7 @@ async fn lint(app: &AppHandle, title: &str, source: FindingSource, run: impl Fut
     let diags = run_tool_job(app, title, run).await?;
     let n = off_main(app, move |app, state| {
         let mut s = state.session()?;
-        let n = s.set_tool_findings(source, diags);
+        let n = s.set_tool_findings(source, None, diags);
         publish(app, &s);
         Ok(n)
     })

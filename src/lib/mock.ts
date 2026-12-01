@@ -224,6 +224,8 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
       return bump();
     case 'run_tool':
       return null;
+    case 'run_project_command':
+      return { message: `${args.name} passed`, passed: true };
     case 'set_findings_status':
       s.findings = (s.findings ?? []).map((f) => (args.ids.includes(f.id) ? { ...f, status: args.status } : f));
       return bump();

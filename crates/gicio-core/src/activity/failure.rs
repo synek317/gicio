@@ -51,6 +51,13 @@ impl ProcessFailure {
         &self.0.output
     }
 
+    /// Shows `output` as the end of what it printed, for a caller that followed its output itself
+    /// (both streams, in the order they came).
+    pub fn with_output(mut self, output: Vec<String>) -> Self {
+        self.0.output = output;
+        self
+    }
+
     /// The command and how it ended, without its output.
     pub fn headline(&self) -> String {
         format!("{} failed ({})", self.0.command, self.0.reason)

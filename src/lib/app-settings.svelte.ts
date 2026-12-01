@@ -1,11 +1,13 @@
 import { api, inTauri } from './api';
 import type { BackendForm } from './backend-form';
+import { defaultCommands } from './default-commands';
 import { defaultKeybindings, type Keybindings } from './keymap';
 import { systemLanguage } from './languages';
 import { defaultPanelPrefs, type PanelPrefs } from './panel-prefs';
 import { defaultStartOptions, type StartOptions } from './start-options';
 import { upgradeStepCount } from './step-count';
 import { parseThemeChoice, type ThemeChoice } from './themes/catalog';
+import type { ProjectCommand } from './types';
 
 export interface Prefs {
   layout: 'split' | 'unified';
@@ -36,11 +38,15 @@ export interface AppSettings {
   /** Leave lock files and generated code out of AI planning, reviews and summaries. */
   skipLowValue: boolean;
   skipPatterns: string[];
+  /** The reviewer's own commands (tests, linters) offered in Tools and the command palette. */
+  commands: ProjectCommand[];
   prefs: Prefs;
   keybindings: Keybindings;
 }
 
 const LOCAL = 'gicio.settings';
+
+export type SettingsTab = 'ai' | 'prefs' | 'commands' | 'look' | 'keys';
 
 /** Mirrors `gicio_core::skip::DEFAULT_SKIP_PATTERNS`. */
 export const DEFAULT_SKIP = [
@@ -55,6 +61,7 @@ export function defaultSettings(): AppSettings {
     aiInstructions: '',
     skipLowValue: true,
     skipPatterns: [...DEFAULT_SKIP],
+    commands: defaultCommands(),
     start: defaultStartOptions(),
     prefs: { layout: 'split', autoAdvance: true, notesExpanded: false, confirmStartOver: true, hoverDelayMs: 450, blankLines: 'ask', renameAccepted: 'ask', offerLspInstall: true, autoChecks: true, panels: defaultPanelPrefs(), theme: 'system' },
     keybindings: defaultKeybindings(),
@@ -88,6 +95,7 @@ function merge(raw: Partial<AppSettings> | null): AppSettings {
     aiInstructions: raw.aiInstructions ?? '',
     skipLowValue: raw.skipLowValue ?? true,
     skipPatterns: raw.skipPatterns ?? [...DEFAULT_SKIP],
+    commands: (raw.commands ?? defaultCommands()).map((c) => ({ ...c, touches: c.touches ?? [] })),
     prefs: { ...d.prefs, ...raw.prefs, theme: parseThemeChoice(raw.prefs?.theme) },
     keybindings: mergeKeybindings(d.keybindings, raw.keybindings),
   };
@@ -99,6 +107,8 @@ class SettingsState {
   /** False until `load` finishes: until then `value` holds only the defaults. */
   loaded = $state(false);
   open = $state(false);
+  /** The tab the settings open on, when something asked for one. */
+  tab = $state<SettingsTab | null>(null);
   /** True while the shortcut editor waits for a key. */
   capturing = $state(false);
 

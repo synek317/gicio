@@ -69,6 +69,7 @@ pub fn run() {
             commands::finish::finish_review,
             commands::finish::quit_app,
             commands::tools::run_tool,
+            commands::project_commands::run_project_command,
             commands::session::set_diff_options,
             commands::session::write_text_file,
             commands::session::set_stage_mode,

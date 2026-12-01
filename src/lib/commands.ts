@@ -7,7 +7,9 @@ import { ACTIONS } from './keymap';
 import { runAction } from './hotkeys';
 import { leaveReview } from './nav';
 import { currentFilePath } from './current-file';
+import { offeredCommands, runProjectCommand } from './project-commands';
 import { touchesCSharp, touchesRust } from './project-tools';
+import { settings } from './app-settings.svelte';
 import { syncComments, requestKind } from './pull-request-comments';
 import { exportReview, reviewWithAi, runTool } from './review-actions';
 import { app } from './state.svelte';
@@ -64,6 +66,8 @@ export function commands(keybindings: Record<string, readonly string[]>): Comman
     rust && { id: 'clippyFix', group: 'Tools', label: 'cargo clippy --fix', run: () => runTool('clippyFix') },
     csharp && { id: 'dotnetFormat', group: 'Tools', label: 'dotnet format', run: () => runTool('dotnetFormat') },
     csharp && { id: 'dotnetBuild', group: 'Tools', label: 'dotnet build → findings', run: () => runTool('dotnetBuild') },
+    ...offeredCommands(s.files).map((c): Command => ({ id: `command:${c.name}`, group: 'Tools', label: `${c.name} → findings`, run: () => runProjectCommand(c.name) })),
+    { id: 'editCommands', group: 'Tools', label: 'Your commands (tests, linters)…', run: () => ((settings.tab = 'commands'), (settings.open = true)) },
     ...themeCommands(),
     ...ACTIONS.filter((a) => a.id !== 'palette').map((a): Command => ({ id: a.id, group: 'Keyboard', label: a.label, keys: keybindings[a.id], run: () => runAction(a.id) })),
   ];

@@ -31,6 +31,9 @@ pub enum JobKind {
     Fix,
     Commit,
     Tool,
+    /// A command of the reviewer's (tests): it only reads the code, so the working-tree watcher
+    /// keeps going while it runs.
+    Command,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -151,7 +154,7 @@ impl Jobs {
     /// Whether a job that may edit files (or refreshes the diff itself) is queued or running.
     pub fn edits_running(&self) -> bool {
         self.inner.lock().unwrap().list.iter().any(|j| {
-            matches!(j.status, JobStatus::Queued | JobStatus::Running) && !matches!(j.kind, JobKind::Plan | JobKind::Summary | JobKind::AiReview | JobKind::Commit)
+            matches!(j.status, JobStatus::Queued | JobStatus::Running) && !matches!(j.kind, JobKind::Plan | JobKind::Summary | JobKind::AiReview | JobKind::Commit | JobKind::Command)
         })
     }
 

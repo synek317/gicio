@@ -26,3 +26,12 @@ pub fn async_command(program: impl AsRef<OsStr>) -> tokio::process::Command {
     cmd.creation_flags(CREATE_NO_WINDOW);
     cmd
 }
+
+/// Ends a program started by [`async_command`] and everything it started in turn (a shell's
+/// children): on Unix its process group, which the program must lead (`process_group(0)`).
+pub fn kill_tree(pid: u32) {
+    #[cfg(unix)]
+    let _ = sync_command("/bin/kill").args(["-TERM", "--", &format!("-{pid}")]).status();
+    #[cfg(windows)]
+    let _ = sync_command("taskkill").args(["/T", "/F", "/PID", &pid.to_string()]).status();
+}

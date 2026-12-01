@@ -1,8 +1,10 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { DEFAULT_SKIP, settings, type AppSettings } from '../app-settings.svelte';
+  import { DEFAULT_SKIP, settings, type AppSettings, type SettingsTab } from '../app-settings.svelte';
+  import { cleanCommands } from '../project-commands';
   import { app } from '../state.svelte';
   import { theme } from '../themes/theme.svelte';
+  import CommandsSettings from './CommandsSettings.svelte';
   import ShortcutEditor from './ShortcutEditor.svelte';
   import ThemePicker from './ThemePicker.svelte';
 
@@ -11,13 +13,13 @@
   const SAVE_DELAY_MS = 400;
 
   let draft = $state<AppSettings>($state.snapshot(settings.value) as AppSettings);
-  let tab = $state<'ai' | 'prefs' | 'look' | 'keys'>('ai');
+  let tab = $state<SettingsTab>(settings.tab ?? 'ai');
   let pending: ReturnType<typeof setTimeout> | null = null;
 
-  /** The draft as it is stored: blank skip patterns left out. */
+  /** The draft as it is stored: blank skip patterns and unfinished commands left out. */
   function cleaned(): AppSettings {
     const s = $state.snapshot(draft) as AppSettings;
-    return { ...s, skipPatterns: s.skipPatterns.map((p) => p.trim()).filter(Boolean) };
+    return { ...s, skipPatterns: s.skipPatterns.map((p) => p.trim()).filter(Boolean), commands: cleanCommands(s.commands) };
   }
 
   function saveNow() {
@@ -46,6 +48,7 @@
   function close() {
     if (pending) saveNow();
     settings.open = false;
+    settings.tab = null;
   }
 </script>
 
@@ -60,6 +63,7 @@
       <nav class="seg">
         <button class:active={tab === 'ai'} onclick={() => (tab = 'ai')}>AI</button>
         <button class:active={tab === 'prefs'} onclick={() => (tab = 'prefs')}>Preferences</button>
+        <button class:active={tab === 'commands'} onclick={() => (tab = 'commands')}>Commands</button>
         <button class:active={tab === 'look'} onclick={() => (tab = 'look')}>Appearance</button>
         <button class:active={tab === 'keys'} onclick={() => (tab = 'keys')}>Shortcuts</button>
       </nav>
@@ -104,6 +108,8 @@
             <input type="number" min="100" max="3000" step="50" bind:value={draft.prefs.hoverDelayMs} />
           </label>
         </div>
+      {:else if tab === 'commands'}
+        <CommandsSettings bind:commands={draft.commands} />
       {:else if tab === 'look'}
         <h3>Theme</h3>
         <p class="muted small">Colours of the whole app, the code in the diff and the editors included. Also in the command palette (⌘K, “Theme”).</p>

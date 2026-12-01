@@ -36,7 +36,7 @@ export type Engine = { kind: 'claude' | 'codex' | 'copilot' | 'none' } | { kind:
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export interface AiBackend { engine: Engine; model: string | null; effort: Effort | null; language: string }
 export interface InstructionFile { path: string; kind: string; skill: [string, string] | null; native: boolean }
-export type JobKind = 'ask' | 'plan' | 'chat' | 'summary' | 'review' | 'aiReview' | 'intentCheck' | 'fix' | 'commit' | 'tool';
+export type JobKind = 'ask' | 'plan' | 'chat' | 'summary' | 'review' | 'aiReview' | 'intentCheck' | 'fix' | 'commit' | 'tool' | 'command';
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
 /** `error`: why a failed job failed, in full. */
 export interface JobInfo { id: string; kind: JobKind; status: JobStatus; title: string; thread: string | null; log: string[]; error?: CommandErrorPayload | null }
@@ -56,12 +56,18 @@ export type RequirementStatus = 'open' | 'implementing' | 'implemented' | 'dismi
 export interface CodeRef { path: string; line: number }
 /** One thing the task asks for and how far the change meets it. */
 export interface Requirement { id: string; text: string; verdict: Verdict; note: string; evidence: CodeRef[]; status: RequirementStatus }
-/** `intent`: a change the task did not ask for. */
-export interface Finding { id: string; source: 'ai' | 'clippy' | 'dotnet' | 'intent'; severity: Severity; path: string; side: Side; line: number; endLine: number; title: string; detail: string; status: FindingStatus; outdated?: boolean; code?: string; suggestion?: string | null }
+/** `intent`: a change the task did not ask for. `command`: from the output of the reviewer's
+ *  command named in `command` (tests, a linter). */
+export interface Finding { id: string; source: 'ai' | 'clippy' | 'dotnet' | 'intent' | 'command'; command?: string; severity: Severity; path: string; side: Side; line: number; endLine: number; title: string; detail: string; status: FindingStatus; outdated?: boolean; code?: string; suggestion?: string | null }
 /** The AI reviewer's overall verdict on what it last reviewed (markdown). */
 export interface AiConclusions { title: string; text: string; findings: number }
 export type ReviewScope = { kind: 'all' } | { kind: 'chunk'; id: string } | { kind: 'file'; path: string } | { kind: 'lines'; path: string; side: Side; start: number; end: number };
 export type Tool = 'fmt' | 'clippy' | 'clippyFix' | 'dotnetFormat' | 'dotnetBuild';
+/** A command of the reviewer's (settings, Commands): `run` goes to the shell in the repository's
+ *  root; offered when the change touches a file matching one of the `touches` globs (always when none). */
+export interface ProjectCommand { name: string; run: string; touches: string[] }
+/** How a project command went; a failure that points at no changed file is an error instead. */
+export interface CommandReport { message: string; passed: boolean }
 export interface Symbol { name: string; kind: number; start: number; end: number }
 /** How many review steps the AI should plan. */
 export type StepCount = { kind: 'few' | 'balanced' | 'many' } | { kind: 'custom'; wish: string };

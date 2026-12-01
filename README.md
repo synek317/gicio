@@ -151,7 +151,7 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
   menu), and hunks inside a function offer to accept the enclosing one.
 - **To do**, the last step: everything still waiting for a decision, in one list with a filter by
   kind: AI changes to keep or undo, conversations not resolved yet, findings (AI reviews, clippy,
-  dotnet build, changes beyond the description) and requirements the change does not meet yet.
+  dotnet build, your test and lint commands, changes beyond the description) and requirements the change does not meet yet.
   **Let the AI handle them** fixes, answers and implements all of it as AI jobs; below the list are
   the lines you put off. **+ Add new** writes a new item (a conversation about the whole change) in
   the box of the conversations panel. The review counts as finished only when To do is empty.
@@ -175,7 +175,8 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
   A different base opens a separate review; the progress of the previous one is kept and comes back
   when you switch back.
 - **Tools** menu in the top bar: cargo clippy (only check) and clippy with fixes, cargo fmt, dotnet
-  build and dotnet format (for the languages the change touches), an AI review of the step on screen,
+  build and dotnet format (for the languages the change touches), your own commands (tests, linters),
+  an AI review of the step on screen,
   the current file or everything, **Start over**, and the command palette.
 - **⌃⇧X** (Ctrl+Shift+X) blows the focused panel, the diff or the conversations, up to the whole
   window; press it again to bring the rest back.
@@ -272,6 +273,13 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
   findings next to the code and in To do (turn it off in Settings → Preferences). **cargo fmt**,
   **cargo clippy --fix** and **dotnet format** are in the Tools menu and the command palette; what
   they change is an AI change to keep or undo.
+- **Your commands**: tests and linters run from the Tools menu or the command palette, defined in
+  Settings → Commands (presets: `cargo test`, `dotnet test`, `npm test`, `pytest`, `go test`, each
+  offered when the change touches its kind of files). The output shows live under the status bar's
+  activity, with **Stop**. Every line that names a file and line of the change (compiler and linter
+  messages, failed tests from cargo, .NET, Jest/Vitest, `node --test`, pytest and Go, stack traces)
+  becomes a finding next to the code and in To do; a failure that points at no changed file shows
+  the end of the output instead.
 
 **Code navigation and editing**
 - Language server integration (rust-analyzer for Cargo projects, csharp-ls for .NET ones): hover,
@@ -294,7 +302,7 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
   preferences (auto-advance after "Accept step", what to do with lines that have
   nothing to review, what happens to accepted lines after a rename, AI notes expanded, asking before
   "Start over", offering to install a missing language server, background clippy / dotnet build,
-  hover delay…) and the theme: Light, Dark, One Light, Gruvbox Light, Solarized, Catppuccin, Dracula,
+  hover delay…), your own commands (tests, linters) and the theme: Light, Dark, One Light, Gruvbox Light, Solarized, Catppuccin, Dracula,
   Nord, Monokai, Gruvbox Dark, One Dark, Tokyo Night or Matrix, or following the system's light or
   dark mode.
 - Side panels can be resized by dragging their edge (double-click for the default width) and hidden

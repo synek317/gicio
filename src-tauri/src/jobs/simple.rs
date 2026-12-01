@@ -30,6 +30,33 @@ pub async fn run_tool_job<T>(app: &AppHandle, title: &str, fut: impl std::future
     res
 }
 
+/// A command of the reviewer's (a test run) as a job: it prints as it goes and the reviewer can
+/// stop it. `run` gets where to send each line and the future that fires on Stop.
+pub async fn run_command_job<T, F>(app: &AppHandle, title: &str, run: impl FnOnce(Box<dyn Fn(&str) + Send + Sync>, Stop) -> F) -> Result<T, CommandError>
+where
+    F: std::future::Future<Output = anyhow::Result<T>>,
+{
+    let jobs = &app.state::<AppState>().jobs;
+    let job = jobs.add(app, JobKind::Command, title.to_string(), None, JobStatus::Running);
+    let stop = jobs.start(app, &job);
+    let sink = Jobs::sink(app, &job);
+    let res = run(Box::new(move |line| sink(line.to_string())), stopped(stop)).await.map_err(err);
+    jobs.finish(app, &job, &res);
+    res
+}
+
+/// Fires when the reviewer stops a job.
+pub type Stop = std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>;
+
+/// Only a Stop counts: the job's end dropping the sender does not.
+fn stopped(rx: tokio::sync::oneshot::Receiver<()>) -> Stop {
+    Box::pin(async move {
+        if rx.await.is_err() {
+            std::future::pending::<()>().await;
+        }
+    })
+}
+
 pub fn status_of<T>(res: &Result<T, CommandError>) -> JobStatus {
     match res {
         Ok(_) => JobStatus::Done,

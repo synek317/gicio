@@ -10,6 +10,7 @@ pub mod launch;
 pub mod lsp;
 pub mod marks;
 pub mod plan;
+pub mod project_commands;
 pub mod pull_request;
 pub mod review;
 pub mod search;

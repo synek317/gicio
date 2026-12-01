@@ -27,7 +27,7 @@
   <div class="row">
     <span class="sev">{f.severity === 'error' ? '⛔' : f.severity === 'warning' ? '⚠️' : 'ℹ️'}</span>
     <strong class="ftitle">{f.title}</strong>
-    <span class="badge">{beyondTask ? 'beyond the description' : f.source}</span>
+    <span class="badge">{beyondTask ? 'beyond the description' : (f.command ?? f.source)}</span>
     {#if f.status !== 'open'}<span class="badge st-{f.status}">{f.status}</span>{/if}
     {#if f.outdated}<span class="badge outdated" title="The code this finding was about has changed or been removed">outdated</span>{/if}
   </div>

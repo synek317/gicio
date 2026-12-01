@@ -14,7 +14,7 @@
   const shown = $derived(app.todoFilter ? app.todo.filter((i) => i.kind === app.todoFilter) : app.todo);
   const forAi = $derived(aiCount(shown));
   const openFindings = $derived(shown.filter((i) => i.kind === 'finding' && i.finding.status === 'open').length);
-  const checking = $derived(app.jobs.some((j) => (j.kind === 'aiReview' || j.kind === 'intentCheck' || j.kind === 'tool') && j.status === 'running'));
+  const checking = $derived(app.jobs.some((j) => (j.kind === 'aiReview' || j.kind === 'intentCheck' || j.kind === 'tool' || j.kind === 'command') && j.status === 'running'));
 
   $effect(() => {
     if (app.todoFilter && !kinds.some((k) => k.kind === app.todoFilter)) app.todoFilter = null;

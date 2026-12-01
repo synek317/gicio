@@ -11,6 +11,7 @@ mod kind;
 mod lines;
 mod ran;
 mod run;
+mod streamed;
 
 pub use command_line::CommandLine;
 pub use entry::{ActivityEntry, ActivityId, Outcome, UnixMillis};
@@ -20,4 +21,5 @@ pub use handle::Activity;
 pub use journal::{clear, entries, subscribe};
 pub use kind::ActivityKind;
 pub use ran::Ran;
+pub use streamed::output_streamed;
 pub use run::{output_async, output_sync, output_sync_if_slow, run_sync, run_sync_if_slow};

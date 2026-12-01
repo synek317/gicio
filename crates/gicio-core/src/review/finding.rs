@@ -1,5 +1,6 @@
 use crate::diff::Side;
 use crate::domain::FilePath;
+use crate::tools::CommandName;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -25,6 +26,8 @@ pub enum FindingSource {
     Ai,
     Clippy,
     Dotnet,
+    /// A command of the reviewer's own (tests, a linter), named in [`Finding::command`].
+    Command,
     /// A change the task did not ask for, found by checking the change against the task.
     Intent,
 }
@@ -69,4 +72,7 @@ pub struct Finding {
     /// with one click.
     #[serde(default)]
     pub suggestion: Option<String>,
+    /// The command whose output reported it, for [`FindingSource::Command`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command: Option<CommandName>,
 }
