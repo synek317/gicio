@@ -60,14 +60,19 @@ impl GicioHome {
 mod tests {
     use super::*;
 
+    /// A home directory that is absolute on every platform (`/Users/me` is not on Windows).
+    fn me() -> PathBuf {
+        std::env::temp_dir().join("me")
+    }
+
     fn home() -> GicioHome {
-        GicioHome::in_home(Path::new("/Users/me")).unwrap()
+        GicioHome::in_home(&me()).unwrap()
     }
 
     #[test]
     fn lays_out_requests_by_host_and_project() {
         let pr = PullRequestUrl::parse("https://GitLab.com/Group/Sub/My.Project/-/merge_requests/12").unwrap();
-        let base = PathBuf::from("/Users/me/.gicio/gitlab.com/group/sub");
+        let base = me().join(".gicio/gitlab.com/group/sub");
         assert_eq!(home().clone_dir(&pr), base.join("my.project"));
         assert_eq!(home().review_copy(&pr), base.join("my.project@mr-12"));
         assert_eq!(home().progress(&pr).unwrap().path(), base.join("my.project@mr-12.json"));
@@ -78,13 +83,13 @@ mod tests {
         let a = PullRequestUrl::parse("https://github.com/Owner/Repo/pull/3/files").unwrap();
         let b = PullRequestUrl::parse("github.com/owner/repo/pull/3").unwrap();
         assert_eq!(home().progress(&a).unwrap(), home().progress(&b).unwrap());
-        assert_eq!(home().review_copy(&a), PathBuf::from("/Users/me/.gicio/github.com/owner/repo@pr-3"));
+        assert_eq!(home().review_copy(&a), me().join(".gicio/github.com/owner/repo@pr-3"));
     }
 
     #[test]
     fn ports_stay_apart_and_paths_must_be_absolute() {
         let pr = PullRequestUrl::parse("http://git.example.com:8080/g/p/-/merge_requests/1").unwrap();
-        assert_eq!(home().clone_dir(&pr), PathBuf::from("/Users/me/.gicio/git.example.com_8080/g/p"));
+        assert_eq!(home().clone_dir(&pr), me().join(".gicio/git.example.com_8080/g/p"));
         assert!(GicioHome::new(PathBuf::from(".gicio")).is_err());
     }
 }

@@ -164,8 +164,10 @@ mod tests {
 
     #[test]
     fn names_clones_after_their_project() {
-        let roots = StorageRoots::new(GicioHome::in_home(Path::new("/Users/me")).unwrap(), Some(LegacyDirs::new(PathBuf::from("/data"))));
-        assert_eq!(clone_name(Path::new("/Users/me/.gicio/gitlab.com/g/sub/p"), &roots), "gitlab.com/g/sub/p");
-        assert_eq!(clone_name(Path::new("/data/clones/github.com/o/r"), &roots), "github.com/o/r");
+        // Absolute on every platform (`/Users/me` is not on Windows).
+        let (me, data) = (std::env::temp_dir().join("me"), std::env::temp_dir().join("data"));
+        let roots = StorageRoots::new(GicioHome::in_home(&me).unwrap(), Some(LegacyDirs::new(data.clone())));
+        assert_eq!(clone_name(&me.join(".gicio/gitlab.com/g/sub/p"), &roots), "gitlab.com/g/sub/p");
+        assert_eq!(clone_name(&data.join("clones/github.com/o/r"), &roots), "github.com/o/r");
     }
 }

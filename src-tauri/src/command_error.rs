@@ -114,11 +114,14 @@ mod tests {
 
     #[test]
     fn keeps_every_cause_of_a_chain() {
-        let e = std::fs::read("/no/such/file-command-error-test").context("cannot read /no/such/file-command-error-test").context("could not open the review").unwrap_err();
+        // The root cause is whatever this platform says about a missing file.
+        let missing = std::env::temp_dir().join("gicio-command-error-test-missing").join("file");
+        let root = std::fs::read(&missing).unwrap_err();
+        let root_text = root.to_string();
+        let e = anyhow::Error::new(root).context(format!("cannot read {}", missing.display())).context("could not open the review");
         let c = CommandError::from(e);
         assert_eq!(c.message, "could not open the review");
-        assert_eq!(c.causes[0], "cannot read /no/such/file-command-error-test");
-        assert!(c.causes[1].contains("No such file"), "{:?}", c.causes);
+        assert_eq!(c.causes, vec![format!("cannot read {}", missing.display()), root_text]);
         assert!(c.process.is_none());
     }
 
