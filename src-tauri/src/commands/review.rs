@@ -5,25 +5,24 @@ use crate::state::AppState;
 use gicio_core::ai::{self, AccessMode};
 use gicio_core::diff::Side;
 use gicio_core::domain::{ChunkId, FilePath, ThreadId};
-use gicio_core::review::{export_markdown, Author, FindingId, FindingStatus, HunkRef, Message, MessageKind, Snapshot, Thread, ThreadStatus};
+use gicio_core::review::{export_markdown, Author, FindingId, FindingStatus, HunkRef, Message, MessageKind, Snapshot, Thread};
 use serde::Deserialize;
 use std::collections::HashSet;
 use tauri::{AppHandle, Manager, State};
 
-/// Hands every issue left for later to the AI as one task (like submitting a GitHub review).
+/// Hands every comment the AI has not answered yet to it as one task (like submitting a GitHub review).
 #[tauri::command]
-pub fn resolve_later(app: AppHandle, state: State<'_, AppState>) -> Result<Snapshot, CommandError> {
+pub fn answer_comments(app: AppHandle, state: State<'_, AppState>) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
-    let later: Vec<&Thread> = s.state.threads.iter().filter(|t| t.status == ThreadStatus::Deferred && !t.busy).collect();
-    if later.is_empty() {
-        return Err("nothing left for later".into());
+    let waiting: Vec<&Thread> = s.state.threads.iter().filter(|t| t.awaits_answer()).collect();
+    if waiting.is_empty() {
+        return Err("no comments waiting for an answer".into());
     }
-    let mode = if later.iter().any(|t| t.allow_edits) { AccessMode::Edit } else { AccessMode::ReadOnly };
-    let threads: Vec<ThreadId> = later.iter().map(|t| t.id.clone()).collect();
+    let mode = if waiting.iter().any(|t| t.allow_edits) { AccessMode::Edit } else { AccessMode::ReadOnly };
+    let threads: Vec<ThreadId> = waiting.iter().map(|t| t.id.clone()).collect();
     let prompt = ai::build_review_prompt(&s, &threads, &state.settings.instructions());
     for t in s.state.threads.iter_mut().filter(|t| threads.contains(&t.id)) {
         t.busy = true;
-        t.status = ThreadStatus::Open;
     }
     s.touch();
     let snap = publish(&app, &s);
@@ -32,7 +31,7 @@ pub fn resolve_later(app: AppHandle, state: State<'_, AppState>) -> Result<Snaps
     tauri::async_runtime::spawn(async move {
         let state = app.state::<AppState>();
         let _turn = state.jobs.edit_lock.lock().await;
-        let title = format!("Resolve {} issue(s) left for later", threads.len());
+        let title = format!("Answer {} comment(s)", threads.len());
         let before = if mode == AccessMode::Edit { gicio_core::git::worktree_tree(&repo).ok() } else { None };
         let res = run_ai_job(&app, JobKind::Review, &title, &backend, &repo, &prompt, mode).await;
         let Ok(mut s) = state.session() else { return };

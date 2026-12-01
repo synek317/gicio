@@ -9,6 +9,7 @@
   import type { Cell } from '../rows';
   import CodeText from './CodeText.svelte';
   import Gutter from './Gutter.svelte';
+  import ThreadBadge from './ThreadBadge.svelte';
   import FindingCard from './FindingCard.svelte';
   import { itemStarts } from '../item-keys';
   import { itemLabel } from '../items';
@@ -85,7 +86,12 @@
       {:else if notes.length}
         <button class="note-dot" class:on={showNotes} title={notes.map((n) => n.text).join('\n\n')} onclick={() => (showNotes = !showNotes)}>?</button>
       {:else if threads.length}
-        <button class="thread-dot" class:open={threads.some((t) => t.status === 'open')} title="{threads.length} thread(s)" onclick={() => revealThread(threads[0])}>💬</button>
+        {@const first = threads.find((t) => t.anchor?.start === cell.no) ?? null}
+        {#if first}
+          <button class="thread-mark" class:sel={app.activeThread === first.id} title="Conversation #{app.threadNo.get(first.id)}{threads.length > 1 ? ` and ${threads.length - 1} more here` : ''}" onclick={() => revealThread(first)}><ThreadBadge thread={first} size="xs" selected={app.activeThread === first.id} /></button>
+        {:else}
+          <button class="thread-span" class:sel={threads.some((t) => t.id === app.activeThread)} title="Conversation #{app.threadNo.get(threads[0].id)}" aria-label="Conversation #{app.threadNo.get(threads[0].id)}" onclick={() => revealThread(threads[0])}></button>
+        {/if}
       {/if}
     </span>
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->

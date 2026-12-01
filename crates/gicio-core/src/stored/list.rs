@@ -11,12 +11,11 @@ use super::scan_legacy::scan_legacy;
 use super::scan_repos::{scan_repos, FoundReview};
 use super::summary::ReviewSummary;
 use super::unsaved::Unsaved;
-use crate::domain::{GitRef, RepoRoot};
+use crate::domain::{GitRef, RepoRoot, Timestamp};
 use crate::git;
 use crate::pull_request::worktree::BASE_REF;
 use crate::store::{ReviewFile, StoreKey};
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
 
 /// The review open in gicio, which must not be deleted from under it.
 #[derive(Debug, Clone)]
@@ -59,7 +58,8 @@ fn request_item(r: &FoundRequest) -> StoredItem {
     paths.extend(r.set_aside.iter().cloned());
     let unsaved = copies.iter().map(|c| Unsaved::of_review_copy(c)).fold(Unsaved::default(), |a, b| Unsaved { uncommitted: a.uncommitted + b.uncommitted, unpushed: a.unpushed + b.unpushed, unknown: a.unknown || b.unknown });
     let location = r.copies.first().map(|(_, at)| *at).unwrap_or(Location::Home);
-    let modified = summary_file.iter().chain(r.set_aside.iter()).map(PathBuf::as_path).chain(copies.iter().copied()).filter_map(modified).max();
+    let modified = summary_file.iter().chain(r.set_aside.iter()).map(PathBuf::as_path).chain(copies.iter().copied()).filter_map(Timestamp::modified).chain(summary.updated_at).max();
+    let created = summary.created_at.or_else(|| paths.iter().filter_map(|p| Timestamp::created(p)).min());
     StoredItem {
         id: ItemId::request(&r.key.id()),
         kind: ItemKind::Request,
@@ -69,6 +69,7 @@ fn request_item(r: &FoundRequest) -> StoredItem {
         url: summary.pull_request.map(|p| p.url).or_else(|| r.key.url()),
         dir: copies.first().map(|c| c.to_path_buf()),
         size: paths.iter().map(|p| disk_size(p)).sum(),
+        created,
         modified,
         progress: summary.progress,
         set_aside: copies.is_empty() && r.progress.is_none(),
@@ -97,7 +98,8 @@ fn clone_item(dir: &Path, location: Location, roots: &StorageRoots) -> StoredIte
         dir: Some(dir.to_path_buf()),
         paths: vec![dir.to_path_buf()],
         size: disk_size(dir),
-        modified: modified(&dir.join(".git/FETCH_HEAD")).or_else(|| modified(dir)),
+        created: Timestamp::created(dir),
+        modified: Timestamp::modified(&dir.join(".git/FETCH_HEAD")).or_else(|| Timestamp::modified(dir)),
         progress: None,
         set_aside: false,
         unsaved: Unsaved::of_clone(dir),
@@ -138,18 +140,14 @@ fn local_item(r: &FoundReview) -> StoredItem {
         dir: Some(r.repo.clone()),
         paths: vec![r.file.clone()],
         size: disk_size(&r.file),
-        modified: modified(&r.file),
+        created: summary.created_at.or_else(|| Timestamp::created(&r.file)),
+        modified: Timestamp::modified(&r.file).into_iter().chain(summary.updated_at).max(),
         progress: summary.progress,
         set_aside: r.set_aside,
         unsaved: Unsaved::default(),
         used_by: Vec::new(),
         open: false,
     }
-}
-
-fn modified(path: &Path) -> Option<u64> {
-    let time = std::fs::symlink_metadata(path).ok()?.modified().ok()?;
-    Some(time.duration_since(UNIX_EPOCH).ok()?.as_millis() as u64)
 }
 
 fn canonical(path: &Path) -> PathBuf {

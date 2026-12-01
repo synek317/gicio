@@ -16,8 +16,9 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
 }
 
 export const api = {
-  openSession: (repo: string, base: string, backend: AiBackend, stageMode: StageMode, intent: string | null, fresh: boolean, pullRequest: PullRequestInfo | null = null) =>
-    call<Snapshot>('open_session', { repo, base, backend, stageMode, intent, fresh, pullRequest }),
+  /** `resume`: the name of the kept review to continue (see `kept-reviews.ts`). */
+  openSession: (repo: string, base: string, backend: AiBackend, stageMode: StageMode, intent: string | null, fresh: boolean, pullRequest: PullRequestInfo | null = null, resume: string | null = null) =>
+    call<Snapshot>('open_session', { repo, base, backend, stageMode, intent, fresh, pullRequest, resume }),
   preparePullRequest: (url: string, candidates: string[]) => call<PreparedPullRequest>('prepare_pull_request', { url, candidates }),
   syncPullRequestComments: () => call<{ added: number; snapshot: Snapshot }>('sync_pull_request_comments'),
   postToPullRequest: (thread: string, message: number) => call<Snapshot>('post_to_pull_request', { thread, message }),
@@ -49,7 +50,7 @@ export const api = {
   chatSend: (body: string, allowEdits: boolean) => call<Snapshot>('chat_send', { body, allowEdits }),
   summarize: () => call<void>('summarize'),
   clearChat: () => call<Snapshot>('clear_chat'),
-  resolveLater: () => call<Snapshot>('resolve_later'),
+  answerComments: () => call<Snapshot>('answer_comments'),
   exportReview: () => call<string>('export_review'),
   /** Starts the review in the background; the id of the job doing it. */
   aiReview: (scope: ReviewScope, focus: string | null) => call<string>('ai_review', { scope, focus }),

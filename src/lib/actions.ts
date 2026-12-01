@@ -144,9 +144,10 @@ function currentAnchor(): AnchorInput | null {
 /** The step on screen, which new conversations belong to. */
 export const stepOnScreen = () => (app.view?.kind === 'chunk' ? app.view.id : null);
 
-/** A new conversation about the selected lines (in the box next to them), the focused hunk,
- *  else the current step, else the whole change. */
+/** A new conversation: about the selected lines in the box next to them; else, in the box of the
+ *  conversations panel, about the focused hunk, else the current step, else the whole change. */
 export function openComposer(anchored = true) {
+  // With lines selected, their own box (next to them) takes it.
   if (anchored && app.selection.length) {
     app.selectionFocus++;
     return;
@@ -156,6 +157,7 @@ export function openComposer(anchored = true) {
   if (!anchor && !chunk) return focusChat();
   showPanel('right');
   app.convScope = 'here';
+  app.activeThread = null;
   app.composer = { anchor, chunk };
 }
 
@@ -167,36 +169,30 @@ export function focusChat() {
   app.chatFocus++;
 }
 
-/** Shows the history a conversation belongs to: the whole change, or what is on screen. */
-export function showConversation(t: { id: string; chunk: string | null; anchor: AnchorInput | null }) {
+/** Shows a conversation in the conversations panel, where the box then replies to it. */
+export function showConversation(t: { id: string }) {
   app.activeThread = t.id;
+  app.composer = null;
   showPanel('right');
-  app.convScope = !t.chunk && !t.anchor ? 'whole' : 'here';
+  app.convScope = 'here';
 }
 
-const LATER_TOAST = 'Left for later. It waits in To do, the last step.';
+const COMMENT_TOAST = 'Comment left. It waits in To do, the last step, where the AI can answer all comments at once.';
 
 /** Starts a conversation about `anchor` (lines) in `chunk` (a step); both null: the whole change. */
 export async function startConversation(chunk: string | null, anchor: AnchorInput | null, mode: SendMode, body: string, allowEdits: boolean) {
   if (!body.trim()) return;
   try {
     const id = await api.createThread(chunk, anchor, allowEdits);
-    showConversation({ id, chunk, anchor });
-    if ((await run(api.sendMessage(id, body, mode, null))) && mode === 'later') app.toast(LATER_TOAST);
+    showConversation({ id });
+    if ((await run(api.sendMessage(id, body, mode, null))) && mode === 'note' && app.aiOn) app.toast(COMMENT_TOAST);
   } catch (e) {
     app.fail(e);
   }
 }
 
-/** Sends what was typed in the composer of the conversations panel. */
-export async function startThread(mode: SendMode, body: string, allowEdits: boolean) {
-  const c = app.composer;
-  if (!c) return;
-  app.composer = null;
-  await startConversation(c.chunk, c.anchor, mode, body, allowEdits);
-}
-
-/** Sends what was typed in the box next to the selected lines. */
+/** Starts the conversation about the lines or the step picked for the box of the conversations panel. */
+/** Starts a conversation about the selected lines, from the box next to them. */
 export async function askAboutSelection(mode: SendMode, body: string, allowEdits: boolean) {
   const anchor = currentAnchor();
   if (!anchor) return;
@@ -204,8 +200,18 @@ export async function askAboutSelection(mode: SendMode, body: string, allowEdits
   await startConversation(stepOnScreen(), anchor, mode, body, allowEdits);
 }
 
-export async function plan(replan: boolean, steps: StepCount) {
-  const again = () => plan(replan, steps);
+export async function startThread(mode: SendMode, body: string, allowEdits: boolean) {
+  const c = app.composer;
+  if (!c) return;
+  app.composer = null;
+  if (c.anchor) app.selection = [];
+  await startConversation(c.chunk, c.anchor, mode, body, allowEdits);
+}
+
+/** Plans the steps with AI: all of them, or with `replan` only those not started. With `stay` (planning
+ *  again in the middle of a review) the reviewer is not taken to the first step. */
+export async function plan(replan: boolean, steps: StepCount, stay = false) {
+  const again = () => plan(replan, steps, stay);
   retryKind('plan', again);
   try {
     app.applySnapshot(await (replan ? api.replanAi(steps) : api.planAi(steps)));
@@ -217,7 +223,7 @@ export async function plan(replan: boolean, steps: StepCount) {
   // Steps arrive while the plan streams in; someone already reviewing a planned step stays there.
   const here = app.view?.kind === 'chunk' ? app.chunk(app.view.id) : undefined;
   const first = app.snap?.chunks.find((c) => app.chunkProgress(c).pending > 0) ?? app.snap?.chunks[0];
-  if (first && !replan && here?.origin.kind !== 'ai') go({ kind: 'chunk', id: first.id });
+  if (first && !replan && !stay && here?.origin.kind !== 'ai') go({ kind: 'chunk', id: first.id });
 }
 
 

@@ -29,7 +29,9 @@ export interface StoredItem {
   paths: string[];
   /** Bytes on disk. */
   size: number;
-  /** Unix milliseconds. */
+  /** When the review was started (the clone made), in Unix milliseconds. */
+  created: number | null;
+  /** Last change, in Unix milliseconds. */
   modified: number | null;
   progress: { marked: number; total: number } | null;
   /** Only reviews moved aside when one was started fresh. */

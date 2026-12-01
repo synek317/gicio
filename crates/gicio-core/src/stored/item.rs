@@ -2,6 +2,7 @@
 
 use super::summary::ReviewProgress;
 use super::unsaved::Unsaved;
+use crate::domain::Timestamp;
 use crate::pull_request::PullRequestUrl;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -65,8 +66,10 @@ pub struct StoredItem {
     pub paths: Vec<PathBuf>,
     /// Bytes on disk.
     pub size: u64,
-    /// Last change, in Unix milliseconds.
-    pub modified: Option<u64>,
+    /// When the review was started (the clone made).
+    pub created: Option<Timestamp>,
+    /// Last change.
+    pub modified: Option<Timestamp>,
     pub progress: Option<ReviewProgress>,
     /// Only reviews moved aside when one was started fresh.
     pub set_aside: bool,

@@ -80,6 +80,10 @@ impl Session {
         let resumed = restored.is_some();
         let mut state = restored.unwrap_or_else(|| ReviewState::new(root.clone(), base.clone(), commit.clone(), backend.clone()));
         let was_staging = resumed && state.stage_mode == StageMode::Index;
+        // Kept before the start was recorded: the file's own time is the best guess, recorded from now on.
+        if state.created_at.is_none() {
+            state.created_at = crate::domain::Timestamp::created(store_path.path());
+        }
         // A review kept apart from its repository may come back in another copy of it.
         state.repo = root;
         state.backend = backend;
@@ -262,7 +266,7 @@ impl Session {
             });
         }
         self.files = files;
-        self.state.chunks = chunks;
+        self.replace_chunks(chunks, &mut super::StepHomes::default());
         self.state.planned_by_ai |= by_ai;
         self.touch();
     }

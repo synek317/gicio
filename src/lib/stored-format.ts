@@ -26,6 +26,14 @@ export function formatAge(ms: number | null, now = Date.now()): string {
   return `${Math.round(days / 30)} months ago`;
 }
 
+/** "30 Nov, 14:02", with the year when it is not this one. */
+export function formatDate(ms: number | null, now = Date.now()): string {
+  if (ms === null) return 'unknown';
+  const d = new Date(ms);
+  const year = d.getFullYear() === new Date(now).getFullYear() ? undefined : 'numeric';
+  return d.toLocaleString(undefined, { day: 'numeric', month: 'short', year, hour: '2-digit', minute: '2-digit' });
+}
+
 export function olderThan(item: StoredItem, days: number, now = Date.now()): boolean {
   return item.modified !== null && now - item.modified > days * DAY;
 }

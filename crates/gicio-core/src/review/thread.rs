@@ -6,10 +6,10 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ThreadStatus {
+    /// Not resolved yet, so waiting in To do. Reviews saved when a thread could be left "for later" load as open.
+    #[serde(alias = "deferred")]
     Open,
     Resolved,
-    /// Left for later: the AI takes all of these in one go in the "resolve later" step.
-    Deferred,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -84,4 +84,58 @@ pub struct Thread {
     /// The discussion this thread is on the pull or merge request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remote: Option<RemoteThread>,
+}
+
+impl Thread {
+    /// An open comment the AI has not answered: the reviewer's message is the last one (left without
+    /// asking the AI). From To do the AI answers all of these at once, like a submitted review.
+    pub fn awaits_answer(&self) -> bool {
+        self.status == ThreadStatus::Open && !self.busy && self.messages.iter().rev().find(|m| m.kind == MessageKind::Text).is_some_and(|m| matches!(m.author, Author::Human))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn thread(messages: Vec<Message>) -> Thread {
+        Thread { id: ThreadId::from_raw("t1"), chunk: None, anchor: None, status: ThreadStatus::Open, allow_edits: true, messages, busy: false, remote: None }
+    }
+
+    fn text(author: Author) -> Message {
+        Message::new(author, MessageKind::Text, "x")
+    }
+
+    #[test]
+    fn a_comment_left_without_the_ai_awaits_an_answer() {
+        assert!(thread(vec![text(Author::Human)]).awaits_answer());
+    }
+
+    #[test]
+    fn an_answered_comment_does_not() {
+        let ai = Author::Ai { backend: "claude".into() };
+        assert!(!thread(vec![text(Author::Human), text(ai)]).awaits_answer());
+    }
+
+    #[test]
+    fn a_system_note_after_the_comment_does_not_count_as_an_answer() {
+        let note = Message::new(Author::System, MessageKind::CodeChanged, "changed");
+        assert!(thread(vec![text(Author::Human), note]).awaits_answer());
+    }
+
+    #[test]
+    fn resolved_busy_or_empty_threads_do_not() {
+        let mut t = thread(vec![text(Author::Human)]);
+        t.status = ThreadStatus::Resolved;
+        assert!(!t.awaits_answer());
+        let mut t = thread(vec![text(Author::Human)]);
+        t.busy = true;
+        assert!(!t.awaits_answer());
+        assert!(!thread(vec![]).awaits_answer());
+    }
+
+    #[test]
+    fn a_thread_saved_as_left_for_later_loads_as_open() {
+        assert_eq!(serde_json::from_str::<ThreadStatus>("\"deferred\"").unwrap(), ThreadStatus::Open);
+    }
 }

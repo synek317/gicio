@@ -9,7 +9,7 @@
   import { app } from '../state.svelte';
   import { stepLabel } from '../step-labels';
 
-  /** The project's linters and formatters, AI reviews, starting over, and the full command list. */
+  /** The project's linters and formatters, AI reviews, re-planning the steps, starting over, and the full command list. */
   let open = $state(false);
   const rust = $derived(touchesRust(app.snap!.files));
   const csharp = $derived(touchesCSharp(app.snap!.files));
@@ -32,7 +32,7 @@
 </script>
 
 <div class="menu-anchor">
-  <button onclick={toggle} title="Linters and formatters, AI reviews, starting over, all commands">Tools ▾</button>
+  <button onclick={toggle} title="Linters and formatters, AI reviews, re-planning the steps, starting over, all commands">Tools ▾</button>
   {#if open}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="menu-bg" onclick={() => (open = false)}></div>
@@ -55,6 +55,7 @@
         <button onclick={() => act(() => reviewWithAi({ kind: 'all' }))} title="Let the AI look for bugs and problems in the whole change; findings appear next to the code and in To do">AI review: everything</button>
       {/if}
       <hr />
+      <button disabled={app.snap!.planning} onclick={() => act(() => (app.replanOpen = true))} title="Split the change into steps again; accepted, later and pending lines and the conversations stay with their code">Re-plan steps… <span class="muted">keep marks and conversations</span></button>
       <button onclick={() => act(startOver)}>Start over… <span class="muted">discard marks and conversations</span></button>
       <hr />
       <button onclick={() => act(() => togglePalette(false))}>All commands… <kbd>{paletteKey}</kbd></button>

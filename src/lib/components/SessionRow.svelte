@@ -1,6 +1,6 @@
 <script lang="ts">
   import { inTauri } from '../api';
-  import { describeUnsaved, deletable, finished, formatAge, formatBytes, hasUnsaved } from '../stored-format';
+  import { describeUnsaved, deletable, finished, formatAge, formatBytes, formatDate, hasUnsaved } from '../stored-format';
   import type { RequestState, StoredItem } from '../stored-sessions.svelte';
 
   // One kept session in the Sessions view: what it is, how far the review got, its size, and
@@ -42,7 +42,8 @@
   </div>
   <div class="side">
     <span class="size">{formatBytes(item.size)}</span>
-    <span class="muted age" title={item.modified ? new Date(item.modified).toLocaleString() : ''}>{formatAge(item.modified)}</span>
+    <span class="muted age" title={item.modified ? `Last change: ${new Date(item.modified).toLocaleString()}` : ''}>changed {formatAge(item.modified)}</span>
+    {#if item.created}<span class="muted age" title={`${item.kind === 'clone' ? 'Cloned' : 'Started'}: ${new Date(item.created).toLocaleString()}`}>{item.kind === 'clone' ? 'cloned' : 'started'} {formatDate(item.created)}</span>{/if}
     <button class="small danger" disabled={!deletable(item)} title={item.open ? 'The review open now cannot be deleted' : 'Delete…'} onclick={remove}>Delete</button>
   </div>
 </li>

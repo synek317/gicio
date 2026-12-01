@@ -42,6 +42,7 @@ export function commands(keybindings: Record<string, readonly string[]>): Comman
     { id: 'finish', group: 'Review', label: 'Finish: stage, commit or amend what is accepted…', run: () => (app.showFinish = true) },
     app.aiOn && { id: 'description', group: 'Review', label: 'Description: what the change should do, and the check against it…', run: () => (app.descriptionOpen = true) },
     { id: 'reviewSettings', group: 'Review', label: 'Review settings… (base, staging, steps, AI)', run: () => (app.reviewSettingsOpen = true) },
+    !s.planning && { id: 'replanSteps', group: 'Review', label: 'Re-plan steps… (marks and conversations stay with their code)', run: () => (app.replanOpen = true) },
     app.aiOn && s.plannedByAi && !s.planning && { id: 'replan', group: 'Review', label: 'Re-plan remaining steps', run: () => plan(true, s.stepCount) },
     { id: 'activityLog', group: 'Review', label: 'Activity log: what runs in the background (AI, gh/glab, git…)', run: () => activityLog.toggle() },
     { id: 'sessions', group: 'Review', label: 'Sessions: kept reviews and clones, disk usage, cleaning up…', run: () => storedSessions.show() },

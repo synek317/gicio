@@ -1,6 +1,7 @@
 //! What a kept review says about itself, read without opening it (no diff, no git): enough to name
 //! it and to tell how far it got.
 
+use crate::domain::Timestamp;
 use crate::pull_request::PullRequestInfo;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
@@ -12,6 +13,11 @@ pub struct ReviewSummary {
     pub base_ref: Option<String>,
     pub pull_request: Option<PullRequestInfo>,
     pub progress: Option<ReviewProgress>,
+    /// Missing in reviews kept before it was recorded.
+    pub created_at: Option<Timestamp>,
+    /// The last save; missing like `created_at`.
+    pub updated_at: Option<Timestamp>,
+    pub discussions: usize,
 }
 
 /// Lines marked (accepted or deferred) out of the changed lines at the last save. Approximate: the
@@ -40,6 +46,12 @@ struct Stored {
     line_signature: Vec<IgnoredAny>,
     #[serde(default)]
     pull_request: Option<PullRequestInfo>,
+    #[serde(default)]
+    created_at: Option<Timestamp>,
+    #[serde(default)]
+    updated_at: Option<Timestamp>,
+    #[serde(default)]
+    threads: Vec<IgnoredAny>,
 }
 
 impl ReviewSummary {
@@ -52,7 +64,7 @@ impl ReviewSummary {
         let s: Stored = serde_json::from_slice(json).ok()?;
         let total = s.line_signature.len();
         let progress = (total > 0).then(|| ReviewProgress { marked: s.marks.len().min(total), total });
-        Some(Self { base_ref: s.base_ref, pull_request: s.pull_request, progress })
+        Some(Self { base_ref: s.base_ref, pull_request: s.pull_request, progress, created_at: s.created_at, updated_at: s.updated_at, discussions: s.threads.len() })
     }
 }
 
@@ -70,6 +82,14 @@ mod tests {
         assert!(done.progress.unwrap().finished());
         assert!(ReviewSummary::parse(br#"{"marks":[]}"#).unwrap().progress.is_none());
         assert!(ReviewSummary::parse(b"not json").is_none());
+    }
+
+    #[test]
+    fn knows_when_it_was_started_and_saved() {
+        let s = ReviewSummary::parse(br#"{"createdAt":1700000000000,"updatedAt":1700000500000,"threads":[{},{}]}"#).unwrap();
+        assert_eq!((s.created_at.map(|t| t.millis()), s.updated_at.map(|t| t.millis()), s.discussions), (Some(1_700_000_000_000), Some(1_700_000_500_000), 2));
+        let old = ReviewSummary::parse(b"{}").unwrap();
+        assert!(old.created_at.is_none() && old.updated_at.is_none());
     }
 
     #[test]

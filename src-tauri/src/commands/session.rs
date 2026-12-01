@@ -1,6 +1,7 @@
 use crate::command_error::CommandError;
 use crate::commands::lsp::start_lsp;
 use anyhow::Context;
+use crate::commands::kept::{review_file, ReviewTarget};
 use crate::commands::pull_request::gicio_home;
 use crate::publish::{err, publish};
 use crate::state::AppState;
@@ -10,18 +11,29 @@ use gicio_core::domain::{ChangeIntent, ChunkId, FilePath, GitRef};
 use gicio_core::pull_request::PullRequestInfo;
 use gicio_core::review::{FileSplit, Session, Snapshot};
 use gicio_core::stage::StageMode;
+use gicio_core::stored::{self, KeptName};
 use std::path::PathBuf;
 use tauri::{AppHandle, State};
 
 const MAX_PEEK_BYTES: u64 = 4 * 1024 * 1024;
 
+/// `resume`: the kept review to continue (see `kept_reviews`); without it the current one is, unless
+/// `fresh`.
 #[tauri::command]
-pub async fn open_session(app: AppHandle, state: State<'_, AppState>, repo: PathBuf, base: GitRef, backend: AiBackend, stage_mode: StageMode, intent: Option<ChangeIntent>, fresh: bool, pull_request: Option<PullRequestInfo>) -> Result<Snapshot, CommandError> {
+pub async fn open_session(app: AppHandle, state: State<'_, AppState>, repo: PathBuf, base: GitRef, backend: AiBackend, stage_mode: StageMode, intent: Option<ChangeIntent>, fresh: bool, pull_request: Option<PullRequestInfo>, resume: Option<KeptName>) -> Result<Snapshot, CommandError> {
     // A request's review belongs to the request, whichever clone its review copy was made from.
     let file = match &pull_request {
         Some(pr) => Some(gicio_home(&app)?.progress(&pr.url).map_err(err)?),
         None => None,
     };
+    if let Some(name) = resume {
+        let target = match &pull_request {
+            Some(pr) => ReviewTarget::Request { url: pr.url.clone() },
+            None => ReviewTarget::Repository { repo: repo.clone(), base: base.clone() },
+        };
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || stored::continue_kept(&review_file(&app, &target)?, &name).map_err(err)).await.map_err(err)??;
+    }
     let session = tauri::async_runtime::spawn_blocking(move || {
         let open = if fresh { Session::open_fresh_stored } else { Session::open_stored };
         let mut session = open(&repo, base, backend, stage_mode, file)?;

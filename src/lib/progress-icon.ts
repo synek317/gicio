@@ -9,10 +9,16 @@ const labels: Record<ProgressState, string> = {
   done: 'Done',
 };
 
+/** A step whose lines are all reviewed can still wait for its conversations (see `withThreads`). */
+function labelOf(st: ProgressState, p: Progress): string {
+  if (st === 'started' && p.pending === 0) return 'Conversations still open';
+  return labels[st];
+}
+
 /** Tooltip for a progress icon: what the state means and how many lines are in each bucket. */
 export function progressTooltip(st: ProgressState, p: Progress): string {
   const parts = [`${p.accepted} accepted`];
   if (p.deferred) parts.push(`${p.deferred} for later`);
   parts.push(`${p.pending} pending`);
-  return `${labels[st]}: ${parts.join(', ')} of ${p.total} lines`;
+  return `${labelOf(st, p)}: ${parts.join(', ')} of ${p.total} lines`;
 }

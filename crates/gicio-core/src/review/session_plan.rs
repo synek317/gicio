@@ -1,4 +1,4 @@
-use super::{Chunk, ChunkOrigin, Coverage, HunkRef, PlannedChunk, Session};
+use super::{Chunk, ChunkOrigin, Coverage, HunkRef, PlannedChunk, Session, StepHomes};
 use crate::domain::ChunkId;
 use std::collections::HashMap;
 
@@ -8,11 +8,15 @@ pub const PENDING_GROUP: &str = "Still being planned";
 /// Ids given to the steps of a plan while it streams in, reused when it is applied again (with more
 /// steps, or in the end), so the step on screen and conversations about it stay with it.
 #[derive(Debug, Default)]
-pub struct PlanIds(HashMap<String, ChunkId>);
+pub struct PlanIds {
+    ids: HashMap<String, ChunkId>,
+    /// Where the conversations were before this plan started.
+    homes: StepHomes,
+}
 
 impl PlanIds {
     fn get(&mut self, key: String, new: impl FnOnce() -> ChunkId) -> ChunkId {
-        self.0.entry(key).or_insert_with(new).clone()
+        self.ids.entry(key).or_insert_with(new).clone()
     }
 }
 
@@ -53,7 +57,7 @@ impl Session {
             }
         }
         self.files = files;
-        self.state.chunks = chunks;
+        self.replace_chunks(chunks, &mut ids.homes);
         self.state.planned_by_ai |= done;
         self.touch();
     }

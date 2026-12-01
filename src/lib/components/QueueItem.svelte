@@ -1,6 +1,5 @@
 <script lang="ts">
   import { go } from '../actions';
-  import { progressState } from '../progress';
   import { app } from '../state.svelte';
   import type { Chunk } from '../types';
   import ProgressBar from './ProgressBar.svelte';
@@ -11,7 +10,7 @@
   let { chunk: c, label }: { chunk: Chunk; label: string } = $props();
 
   const p = $derived(app.chunkProgress(c));
-  const st = $derived(progressState(p));
+  const st = $derived(app.stepState(c));
   const threads = $derived(app.snap?.threads.filter((t) => t.chunk === c.id && t.status === 'open').length ?? 0);
   const active = $derived(app.view?.kind === 'chunk' && app.view.id === c.id);
 

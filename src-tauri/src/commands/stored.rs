@@ -10,7 +10,7 @@ use gicio_core::stored::{self, Deleted, ItemId, OpenReview, StorageRoots, Stored
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager, State};
 
-fn roots(app: &AppHandle) -> Result<StorageRoots, CommandError> {
+pub fn roots(app: &AppHandle) -> Result<StorageRoots, CommandError> {
     Ok(StorageRoots::new(gicio_home(app)?, app.path().app_data_dir().ok().map(LegacyDirs::new)))
 }
 

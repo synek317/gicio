@@ -3,6 +3,7 @@
   import { hunksProgress, progressState } from '../progress';
   import { progressIcons, progressTooltip } from '../progress-icon';
   import { app } from '../state.svelte';
+  import { withThreads } from '../step-state';
   import type { Chunk } from '../types';
 
   /** Mirrors `gicio_core::review::PENDING_GROUP`. */
@@ -14,7 +15,8 @@
   let { title, label, steps }: { title: string; label: string; steps: { chunk: Chunk; label: string }[] } = $props();
 
   const p = $derived(hunksProgress(steps.flatMap((s) => app.chunkHunks(s.chunk)), app.marks));
-  const st = $derived(progressState(p));
+  const ids = $derived(new Set(steps.map((s) => s.chunk.id)));
+  const st = $derived(withThreads(progressState(p), app.snap?.threads.filter((t) => t.chunk != null && ids.has(t.chunk)) ?? []));
 
   function open() {
     const next = steps.find((s) => app.chunkProgress(s.chunk).pending > 0) ?? steps[0];

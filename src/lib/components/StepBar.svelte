@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { progressState, type Progress } from '../progress';
+  import type { Progress } from '../progress';
+  import { app } from '../state.svelte';
   import type { Chunk } from '../types';
   import ProgressBar from './ProgressBar.svelte';
   import StepMenu from './StepMenu.svelte';
@@ -10,7 +11,7 @@
 </script>
 
 <div class="step-bar">
-  {#if chunk}<StepMenu {chunk} st={progressState(prog)} p={prog} inline />{/if}
+  {#if chunk}<StepMenu {chunk} st={app.stepState(chunk)} p={prog} inline />{/if}
   <strong class="step-bar-title" {title}>{title}</strong>
   {#if prog.total}
     <ProgressBar p={prog} />

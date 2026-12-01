@@ -23,9 +23,8 @@ pub struct AnchorInput {
 pub enum SendMode {
     /// The AI answers now (and may edit code if allowed).
     Ask,
-    /// Left for later: the "resolve later" step hands all of these to the AI at once.
-    Later,
-    /// A note that stays open and is not sent to the AI (reviews without AI).
+    /// A comment the AI does not answer now: it waits in To do, from where the AI can answer all such
+    /// comments at once (the only kind in reviews without AI).
     Note,
 }
 
@@ -49,14 +48,14 @@ pub fn set_thread_status(app: AppHandle, state: State<'_, AppState>, thread: Thr
     Ok(publish(&app, &s))
 }
 
-/// Adds the reviewer's message and starts an AI job for it, leaves the thread for later or keeps it as a note.
+/// Adds the reviewer's message (which reopens a resolved thread) and, when asked, starts an AI job for it.
 #[tauri::command]
 pub fn send_message(app: AppHandle, state: State<'_, AppState>, thread: ThreadId, body: String, mode: SendMode, allow_edits: Option<bool>) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
     s.ensure_not_busy(&thread).map_err(err)?;
     s.push_message(&thread, Message::new(Author::Human, MessageKind::Text, body.trim())).map_err(err)?;
     let t = s.thread_mut(&thread).map_err(err)?;
-    t.status = if mode == SendMode::Later { ThreadStatus::Deferred } else { ThreadStatus::Open };
+    t.status = ThreadStatus::Open;
     if let Some(a) = allow_edits {
         t.allow_edits = a;
     }

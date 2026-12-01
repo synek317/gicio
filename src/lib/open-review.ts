@@ -9,11 +9,12 @@ import type { PullRequestInfo, Snapshot } from './types';
 
 /** Opens (or resumes) the review of `repo` with the given choices. Without `intent` (what the change
  *  should do) a resumed review keeps the one it has and a new one uses the commit messages. With
- *  `fresh` the saved review is moved aside instead of being resumed. `pullRequest` is the request
- *  `repo` is the review copy of; without it a resumed review keeps the one it has. */
-export async function openReview(repo: string, o: StartOptions, backend: BackendForm, intent = '', fresh = false, pullRequest: PullRequestInfo | null = null) {
+ *  `fresh` the saved review is moved aside instead of being resumed; `resume` names a kept review to
+ *  continue instead of the saved one. `pullRequest` is the request `repo` is the review copy of;
+ *  without it a resumed review keeps the one it has. */
+export async function openReview(repo: string, o: StartOptions, backend: BackendForm, intent = '', fresh = false, pullRequest: PullRequestInfo | null = null, resume: string | null = null) {
   const withAi = backend.kind !== 'none';
-  const snap = await api.openSession(repo, baseOf(o), toBackend(backend), stageOf(o), (withAi && intent.trim()) || null, fresh, pullRequest);
+  const snap = await api.openSession(repo, baseOf(o), toBackend(backend), stageOf(o), (withAi && intent.trim()) || null, fresh, pullRequest, resume);
   if (snap.notice) app.toast(snap.notice, 'info', 15000);
   // From the start screen an empty review would be a dead end without any explanation.
   if (!app.snap && !snap.files.length) throw new Error(nothingToReview(o));

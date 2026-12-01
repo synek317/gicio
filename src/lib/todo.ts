@@ -1,3 +1,4 @@
+import { awaitsAnswer } from './awaits-answer';
 import { needsWork } from './requirement-status';
 import type { AgentChange, Finding, Requirement, Snapshot, Thread } from './types';
 
@@ -38,8 +39,8 @@ export function todoItems(s: Snapshot): TodoItem[] {
 export function aiActionable(items: TodoItem[]) {
   return {
     findings: items.flatMap((i) => (i.kind === 'finding' && i.finding.status === 'open' && i.finding.source !== 'intent' ? [i.finding] : [])),
-    // The AI takes the conversations left for later; open ones are still being talked through.
-    threads: items.flatMap((i) => (i.kind === 'thread' && i.thread.status === 'deferred' && !i.thread.busy ? [i.thread] : [])),
+    // The AI answers the comments left without asking it; the others are being talked through.
+    threads: items.flatMap((i) => (i.kind === 'thread' && awaitsAnswer(i.thread) ? [i.thread] : [])),
     requirements: items.flatMap((i) => (i.kind === 'requirement' && needsWork(i.requirement) ? [i.requirement] : [])),
   };
 }

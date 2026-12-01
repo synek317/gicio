@@ -3,6 +3,7 @@ mod commands;
 mod dock_icon;
 mod jobs;
 mod launch;
+mod mouse_nav;
 mod publish;
 mod settings;
 mod settings_file;
@@ -24,6 +25,7 @@ pub fn run() {
             app.state::<AppState>().settings.load(app.handle());
             commands::activity::forward_to(app.handle().clone());
             dock_icon::set_dock_icon();
+            mouse_nav::forward_to(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -48,7 +50,7 @@ pub fn run() {
             commands::threads::create_thread,
             commands::threads::send_message,
             commands::threads::set_thread_status,
-            commands::review::resolve_later,
+            commands::review::answer_comments,
             commands::review::export_review,
             commands::review::ai_review,
             commands::review::apply_suggestion,
@@ -98,6 +100,8 @@ pub fn run() {
             commands::stored::list_stored,
             commands::stored::delete_stored,
             commands::stored::pull_request_states,
+            commands::kept::kept_reviews,
+            commands::kept::discard_kept_reviews,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

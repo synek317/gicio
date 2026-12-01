@@ -5,6 +5,7 @@ pub mod finish;
 pub mod git_ops;
 pub mod intent;
 pub mod jobs;
+pub mod kept;
 pub mod launch;
 pub mod lsp;
 pub mod marks;

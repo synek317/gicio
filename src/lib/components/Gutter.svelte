@@ -14,11 +14,19 @@
     drag.active = !e.metaKey && !e.ctrlKey;
   }
 
-  /** The status dot toggles this one line between accepted and pending. */
+  /** Each click on the status dot moves this one line to its next status:
+   *  pending → accepted → later (deferred) → pending. */
+  const nextStatus: Record<MarkStatus | 'pending', MarkStatus | null> = { pending: 'accepted', accepted: 'deferred', deferred: null };
+  const titles: Record<MarkStatus | 'pending', string> = {
+    pending: 'Pending — click to accept this line',
+    accepted: 'Accepted — click to leave it for later',
+    deferred: 'Later — click to make it pending again',
+  };
+
   function toggle(e: MouseEvent) {
     e.stopPropagation();
     e.preventDefault();
-    if (cell.key) markKeys([cell.key], status === 'accepted' ? null : 'accepted', false);
+    if (cell.key) markKeys([cell.key], nextStatus[status ?? 'pending'], false);
   }
 
   function enter() {
@@ -35,7 +43,7 @@
   {/if}
   {#if cell.key}
     <!-- svelte-ignore a11y_click_events_have_key_events -->
-    <span class="mk toggle-mk" role="button" tabindex="-1" title={status === 'accepted' ? 'Accepted — click to reset' : 'Click to accept this line'} onmousedown={(e) => e.stopPropagation()} onclick={toggle}>{status === 'accepted' ? '✓' : status === 'deferred' ? '⏸' : '•'}</span>
+    <span class="mk toggle-mk" role="button" tabindex="-1" title={titles[status ?? 'pending']} onmousedown={(e) => e.stopPropagation()} onclick={toggle}>{status === 'accepted' ? '✓' : status === 'deferred' ? '⏸' : '•'}</span>
   {:else}
     <span class="mk"></span>
   {/if}

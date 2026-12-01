@@ -3,6 +3,7 @@
   import { api, onJobs, onSession, onWorktreeChanged } from '$lib/api';
   import { updateJobs } from '$lib/retry';
   import { handleKey } from '$lib/hotkeys';
+  import { handleMouseNav } from '$lib/mouse-nav';
   import { pollLspStatus } from '$lib/lsp';
   import { handlePathLinks } from '$lib/path-links';
   import { app } from '$lib/state.svelte';
@@ -21,6 +22,7 @@
     const off = onSession((s) => app.snap && app.applySnapshot(s));
     const stop = pollLspStatus();
     const offPathLinks = handlePathLinks();
+    const offMouseNav = handleMouseNav();
     const offJobs = onJobs(updateJobs, (id, line) => app.jobLog(id, line));
     api.listJobs().then(updateJobs).catch(() => {});
     const offDisk = onWorktreeChanged((files) => {
@@ -33,6 +35,7 @@
       offJobs();
       offDisk();
       offPathLinks();
+      offMouseNav();
       stop();
     };
   });

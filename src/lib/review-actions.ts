@@ -47,6 +47,3 @@ export async function exportReview() {
   }
 }
 
-export async function resolveLater() {
-  if (await run(api.resolveLater())) app.toast('The AI is working through everything you left for later.');
-}

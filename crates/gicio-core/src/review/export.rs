@@ -60,7 +60,6 @@ pub fn export_markdown(s: &Session) -> String {
             let status = match t.status {
                 ThreadStatus::Open => "open",
                 ThreadStatus::Resolved => "resolved",
-                ThreadStatus::Deferred => "later",
             };
             out.push_str(&format!("\n### {place} ({status})\n"));
             if let Some(a) = &t.anchor

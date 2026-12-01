@@ -4,7 +4,7 @@ export type Side = 'old' | 'new';
 export type LineKind = 'context' | 'added' | 'removed';
 export type FileStatus = 'added' | 'modified' | 'deleted' | 'renamed';
 export type MarkStatus = 'accepted' | 'deferred';
-export type ThreadStatus = 'open' | 'resolved' | 'deferred';
+export type ThreadStatus = 'open' | 'resolved';
 
 export interface DiffLine { kind: LineKind; oldNo: number | null; newNo: number | null; text: string }
 export interface HunkPart { from: number; to: number }
@@ -41,7 +41,8 @@ export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
 /** `error`: why a failed job failed, in full. */
 export interface JobInfo { id: string; kind: JobKind; status: JobStatus; title: string; thread: string | null; log: string[]; error?: CommandErrorPayload | null }
 /** `ask`: the AI answers now; `later`: left for the "resolve later" step; `note`: kept open, without AI. */
-export type SendMode = 'ask' | 'later' | 'note';
+/** `ask`: the AI answers now; `note`: a comment it does not answer now (it waits in To do). */
+export type SendMode = 'ask' | 'note';
 export type StageMode = 'memory' | 'index';
 /** What to do with the accepted changes once the review is finished. */
 export type FinishAction = 'nothing' | 'stage' | 'commit' | 'amend';

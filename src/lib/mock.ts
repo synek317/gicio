@@ -163,7 +163,7 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
     case 'send_message': {
       const t = s.threads.find((t) => t.id === args.thread)!;
       t.messages.push({ author: { kind: 'human' }, kind: 'text', body: args.body, at: Date.now() / 1000 });
-      t.status = args.mode === 'later' ? 'deferred' : 'open';
+      t.status = 'open';
       if (args.mode === 'ask') {
         t.messages.push({ author: { kind: 'ai', backend: 'mock' }, kind: 'text', body: 'Mock answer with `code` and\n\n```rust\nfn x() {}\n```', at: Date.now() / 1000 });
         // Pretend the AI edited the first file.
@@ -209,10 +209,9 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
       c.status = cmd === 'accept_change' ? 'accepted' : 'rejected';
       return cmd === 'accept_change' ? bump() : [bump(), []];
     }
-    case 'resolve_later':
-      for (const t of s.threads.filter((t) => t.status === 'deferred')) {
-        t.status = 'open';
-        t.messages.push({ author: { kind: 'ai', backend: 'mock' }, kind: 'text', body: 'Mock: resolved.', at: Date.now() / 1000 });
+    case 'answer_comments':
+      for (const t of s.threads.filter((t) => t.status === 'open' && t.messages.findLast((m: any) => m.kind === 'text')?.author.kind === 'human')) {
+        t.messages.push({ author: { kind: 'ai', backend: 'mock' }, kind: 'text', body: 'Mock: answered.', at: Date.now() / 1000 });
       }
       return bump();
     case 'export_review':

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { writeTodo } from '../discussion-target';
   import { app } from '../state.svelte';
   import { TODO_KINDS } from '../todo';
   import { aiCount, dismissFindings, handToAi } from '../todo-actions';
@@ -34,13 +35,14 @@
       {/each}
     </div>
   {/if}
-  {#if shown.length}
-    <div class="row wrap">
-      {#if forAi && app.aiOn}<button class="primary small" onclick={() => handToAi(shown)} title="Fix the findings, answer the conversations left for later and implement what the description still needs, as AI jobs; their changes land as steps at the end">Let the AI handle {forAi === shown.length ? 'them' : `${forAi} of them`}</button>{/if}
+  <div class="row wrap">
+    <button class="small" onclick={writeTodo} title="A new item: write it in the box of the conversations panel, about the whole change">+ Add new</button>
+    {#if shown.length}
+      {#if forAi && app.aiOn}<button class="primary small" onclick={() => handToAi(shown)} title="Fix the findings, answer the comments the AI has not answered yet and implement what the description still needs, as AI jobs; their changes land as steps at the end">Let the AI handle {forAi === shown.length ? 'them' : `${forAi} of them`}</button>{/if}
       {#if openFindings}<button class="ghost small" onclick={() => dismissFindings(shown)}>Dismiss {openFindings === 1 ? 'the finding' : `all ${openFindings} findings`}</button>{/if}
       <span class="muted small todo-hint">Space goes through them one by one.</span>
-    </div>
-  {/if}
+    {/if}
+  </div>
   {#each shown as i (i.id)}
     <div id="todo-{i.id}" class="card todo-item" class:focused={app.todoFocus === i.id}>
       {#if i.kind === 'change'}<TodoChange change={i.change} />

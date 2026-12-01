@@ -12,6 +12,7 @@
   import PullRequestFinishDialog from './PullRequestFinishDialog.svelte';
   import CommandPalette from './CommandPalette.svelte';
   import ReviewSettingsModal from './ReviewSettingsModal.svelte';
+  import ReplanDialog from './ReplanDialog.svelte';
   import DescriptionModal from './DescriptionModal.svelte';
   import { palette } from '../palette.svelte';
   import { keepHover, leaveCode, lspPromptShown } from '../lsp';
@@ -22,7 +23,7 @@
   import { untrack } from 'svelte';
 
   /** A dialog opened (e.g. by a shortcut) closes the context menu, which would else sit over it. */
-  const dialogOpen = $derived(settings.open || storedSessions.open || !!app.blankPrompt || !!app.rename || lspPromptShown() || app.showFinish || app.reviewSettingsOpen || app.descriptionOpen || palette.open);
+  const dialogOpen = $derived(settings.open || storedSessions.open || !!app.blankPrompt || !!app.rename || lspPromptShown() || app.showFinish || app.reviewSettingsOpen || app.replanOpen || app.descriptionOpen || palette.open);
   $effect(() => {
     if (dialogOpen) untrack(() => (app.menu = null));
   });
@@ -50,6 +51,7 @@
 {#if lspPromptShown()}<LspPrompt />{/if}
 {#if app.showFinish && app.snap}{#if app.snap.pullRequest}<PullRequestFinishDialog />{:else}<FinishDialog />{/if}{/if}
 {#if app.reviewSettingsOpen && app.snap}<ReviewSettingsModal close={() => (app.reviewSettingsOpen = false)} />{/if}
+{#if app.replanOpen && app.snap}<ReplanDialog close={() => (app.replanOpen = false)} />{/if}
 {#if app.descriptionOpen && app.snap}<DescriptionModal />{/if}
 {#if palette.open && app.snap}<CommandPalette />{/if}
 

@@ -8,7 +8,7 @@ use crate::review::{Author, Session};
 use serde::Deserialize;
 
 pub fn build_review_prompt(s: &Session, threads: &[ThreadId], extra: &ExtraInstructions) -> String {
-    let mut out = String::from("A human reviewing a code change left the comments below for later. Address all of them in one go.\n");
+    let mut out = String::from("A human reviewing a code change left the comments below. Address all of them in one go.\n");
     out.push_str(&change_overview(s));
     out.push_str("\nComments:\n");
     for id in threads {

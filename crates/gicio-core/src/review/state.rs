@@ -1,6 +1,6 @@
 use super::{Chunk, Marks, Message, Thread};
 use crate::ai::AiBackend;
-use crate::domain::{ChunkId, CommitId, GitRef, RepoRoot, ThreadId};
+use crate::domain::{ChunkId, CommitId, GitRef, RepoRoot, ThreadId, Timestamp};
 use serde::{Deserialize, Serialize};
 
 /// Everything about a review that is persisted between runs.
@@ -54,12 +54,16 @@ pub struct ReviewState {
     /// What the AI reviewer concluded the last time it reviewed (part of) the change.
     #[serde(default)]
     pub ai_conclusions: Option<super::AiConclusions>,
+    /// When the review was started. Missing in reviews kept before it was recorded (then the file's
+    /// own time is taken once). When it was last saved is written next to it (see `store::save`).
+    #[serde(default)]
+    pub created_at: Option<Timestamp>,
     next_id: u64,
 }
 
 impl ReviewState {
     pub fn new(repo: RepoRoot, base_ref: GitRef, base_commit: CommitId, backend: AiBackend) -> Self {
-        Self { repo, base_ref, base_commit, backend, chunks: Vec::new(), marks: Marks::default(), threads: Vec::new(), planned_by_ai: false, step_count: Default::default(), file_split: Default::default(), diff_options: Default::default(), stage_mode: Default::default(), chat: Vec::new(), summary: None, findings: Vec::new(), changes: Vec::new(), line_signature: Vec::new(), last_chunk: None, intent: None, intent_check: None, pull_request: None, ai_conclusions: None, next_id: 1 }
+        Self { repo, base_ref, base_commit, backend, chunks: Vec::new(), marks: Marks::default(), threads: Vec::new(), planned_by_ai: false, step_count: Default::default(), file_split: Default::default(), diff_options: Default::default(), stage_mode: Default::default(), chat: Vec::new(), summary: None, findings: Vec::new(), changes: Vec::new(), line_signature: Vec::new(), last_chunk: None, intent: None, intent_check: None, pull_request: None, ai_conclusions: None, created_at: Some(Timestamp::now()), next_id: 1 }
     }
 
     fn next(&mut self) -> u64 {

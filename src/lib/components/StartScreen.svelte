@@ -11,7 +11,9 @@
   import { pullRequestLabel } from '../pull-request-url';
   import { loadRecent, saveRecent } from '../settings';
   import { takeStartDraft } from '../start-draft';
-  import type { StartOptions } from '../start-options';
+  import { baseOf, type StartOptions } from '../start-options';
+  import { discardKeptReviews, keptReviews, type KeptChoice, type KeptReview, type ReviewTarget } from '../kept-reviews';
+  import KeptReviewsPicker from './KeptReviewsPicker.svelte';
   import { fitStartWindow } from '../window-size';
   import { stepCountReady } from '../step-count';
   const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
@@ -44,6 +46,8 @@
   });
   /** `--fresh`: the review about to open must not continue the saved one. */
   let fresh = false;
+  /** Reviews of the same thing already kept, while the reviewer picks what to do with them. */
+  let kept = $state<{ target: ReviewTarget; reviews: KeptReview[]; choose: (c: KeptChoice | null) => void } | null>(null);
 
   // `gicio [PATH] [--since REF] [--start] [--fresh]`: the command line wins over the defaults. Only
   // --start opens the review right away; otherwise this screen is always shown first.
@@ -84,17 +88,46 @@
     options.scope = 'pr';
   }
 
+  const targetOf = (): ReviewTarget => (isPr ? { kind: 'request', url: prUrl.trim() } : { kind: 'repository', repo: recent.repo, base: baseOf(options) });
+  const sameTarget = (a: ReviewTarget, b: ReviewTarget) => JSON.stringify(a) === JSON.stringify(b);
+  /** What was just started over: its review is empty now, and starting it again is no question. */
+  const startedOver: ReviewTarget | null = draft ? (draft.pullRequest ? { kind: 'request', url: draft.pullRequest } : { kind: 'repository', repo: draft.repo, base: baseOf(draft.options) }) : null;
+
+  /** How to start when reviews of the same thing are kept: continue one (`resume`), start anew
+   *  next to them (`fresh`), or delete them first. `null`: the reviewer changed their mind. */
+  async function askAboutKept(): Promise<{ fresh: boolean; resume: string | null } | null> {
+    const target = targetOf();
+    if (fresh || (startedOver && sameTarget(target, startedOver))) return { fresh, resume: null };
+    // Cannot tell (no such repository, a bad URL): opening says why.
+    const reviews = await keptReviews(target).catch(() => []);
+    if (!reviews.length) return { fresh: false, resume: null };
+    const choice = await new Promise<KeptChoice | null>((choose) => (kept = { target, reviews, choose }));
+    kept = null;
+    if (!choice) return null;
+    if (choice.kind === 'continue') return { fresh: false, resume: choice.name };
+    if (choice.kind === 'replace') await discardKeptReviews(target, reviews.map((r) => r.name));
+    return { fresh: true, resume: null };
+  }
+
+  async function discardOne(name: string) {
+    if (!kept) return;
+    await discardKeptReviews(kept.target, [name]);
+    kept.reviews = kept.reviews.filter((r) => r.name !== name);
+  }
+
   async function start() {
     error = null;
     opening = true;
     try {
+      const how = await askAboutKept();
+      if (!how) return;
       if (recent.repo) recent.recent = [recent.repo, ...recent.recent.filter((r) => r !== recent.repo)].slice(0, 8);
       saveRecent($state.snapshot(recent));
       if (remember) await settings.save({ ...settings.value, start: $state.snapshot(options), defaultBackend: $state.snapshot(form) });
       // Starting over keeps the reviewer's description until now; an emptied field means to drop it.
       if (draft?.intent && !intent.trim()) await api.setIntent(null);
-      if (isPr) await openPullRequest(prUrl, [recent.repo, ...recent.recent].filter(Boolean), $state.snapshot(options), form, intent, fresh);
-      else await openReview(recent.repo, options, form, intent, fresh);
+      if (isPr) await openPullRequest(prUrl, [recent.repo, ...recent.recent].filter(Boolean), $state.snapshot(options), form, intent, how.fresh, how.resume);
+      else await openReview(recent.repo, options, form, intent, how.fresh, null, how.resume);
     } catch (e) {
       error = toAppError(e);
     } finally {
@@ -152,7 +185,9 @@
         <input type="checkbox" bind:checked={remember} /> Remember as defaults
       </label>
       <span class="spacer"></span>
-      <button class="primary big" disabled={!canStart} onclick={start}>{opening ? (isPr ? 'Fetching…' : 'Opening…') : 'Start review'} <kbd>{isMac ? '⌘↵' : 'Ctrl+↵'}</kbd></button>
+      <button class="primary big" disabled={!canStart} onclick={start}>{opening ? (kept ? 'Choosing…' : isPr ? 'Fetching…' : 'Opening…') : 'Start review'} <kbd>{isMac ? '⌘↵' : 'Ctrl+↵'}</kbd></button>
     </footer>
   </div>
 </div>
+
+{#if kept}<KeptReviewsPicker what={isPr ? (pullRequestLabel(prUrl) ?? prUrl) : `${name(recent.repo)} (${options.scope === 'uncommitted' ? 'uncommitted changes' : `since ${options.base}`})`} reviews={kept.reviews} choose={kept.choose} discard={discardOne} />{/if}

@@ -1,7 +1,8 @@
 import { changedKeys, keyOf } from './keys';
 import { notifications, type NoticeKind } from './notifications.svelte';
 import { toAppError } from './app-error';
-import { hunksProgress, type Progress } from './progress';
+import { hunksProgress, progressState, type Progress, type ProgressState } from './progress';
+import { withThreads } from './step-state';
 import { sliceHunk } from './slice';
 import { todoItems, type TodoKind } from './todo';
 import type { Finding, AnchorInput, Chunk, FileDiff, Hunk, JobInfo, LspStatus, MarkStatus, Note, Snapshot, SourceLocation, Thread } from './types';
@@ -36,12 +37,12 @@ class AppState {
   /** A new conversation about lines or a step (the whole change has its own card). */
   composer = $state<{ anchor: AnchorInput | null; chunk: string | null } | null>(null);
   activeThread = $state<string | null>(null);
-  /** Bumped to open the whole-change conversation and put the cursor in it. */
+  /** Bumped to put the cursor in the box of the conversations panel. */
   chatFocus = $state(0);
+  /** Bumped to put the cursor in the box next to the selection. */
+  selectionFocus = $state(0);
   /** Which conversation history the panel shows: what is on screen (the step) or the whole change. */
   convScope = $state<'here' | 'whole'>('here');
-  /** Bumped to put the cursor in the question box next to the selection. */
-  selectionFocus = $state(0);
   /** Hunk (view id) being edited in place; the editor opens at `line` (new side), which was `offset`
    *  pixels below the top of the diff scroller, so the code stays where it was on screen. */
   editing = $state<{ hunk: string; line: number | null; offset: number | null } | null>(null);
@@ -55,6 +56,8 @@ class AppState {
   /** Items Space already showed in this pass through the To do list. */
   todoSeen = new Set<string>();
   reviewSettingsOpen = $state(false);
+  /** The dialog that splits the review into steps again. */
+  replanOpen = $state(false);
   lsp = $state<LspStatus>({ state: 'off', server: null, extensions: [], install: null });
   /** The language server prompt: shown by itself when the server is missing (`auto`), opened from the
    *  status bar (`open`), or put away for this session (`closed`). */
@@ -120,6 +123,9 @@ class AppState {
     }
     return m;
   });
+
+  /** Each conversation's number: #1 is the first one started in this review, #2 the next, and so on. */
+  threadNo = $derived(new Map((this.snap?.threads ?? []).map((t, i) => [t.id, i + 1])));
 
   /** `${path}|${side}|${line}` -> open findings covering that line. */
   findingLines = $derived.by(() => {
@@ -188,6 +194,11 @@ class AppState {
 
   chunkProgress(c: Chunk): Progress {
     return hunksProgress(this.chunkHunks(c), this.marks);
+  }
+
+  /** Where a step stands: its lines, and its conversations, which keep it from being done while open. */
+  stepState(c: Chunk): ProgressState {
+    return withThreads(progressState(this.chunkProgress(c)), this.snap?.threads.filter((t) => t.chunk === c.id) ?? []);
   }
 
   applySnapshot(s: Snapshot) {

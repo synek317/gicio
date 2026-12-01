@@ -104,11 +104,11 @@ Everything still open lands in To do, and the AI can take care of it:
    changes are found without the AI and go to one **Mechanical changes** step.
 3. You go through the steps. Every changed line is **pending**, **accepted** or **put off for later**.
    Marks follow the code when the diff moves. Finished steps stay in the list, struck through and
-   stamped "Done".
-4. Select lines and type your question in the box that appears next to them: **start a conversation**
-   (the AI answers now) or **add it for later**.
-   Everything still waiting for a decision waits in the last step, **To do**: lines and conversations
-   left for later, AI changes to keep or undo, findings, and what the description still needs. The AI
+   stamped "Done"; a step with an open conversation is not done yet.
+4. Select lines, press `c` (or click the box next to them) and type your question: `↵` starts a
+   conversation (the AI answers now), `⌘↵` leaves a comment the AI does not answer yet.
+   Everything still waiting for a decision waits in the last step, **To do**: lines left for later,
+   conversations not resolved yet, AI changes to keep or undo, findings, and what the description still needs. The AI
    can take all of it in one go. `Space` always goes to the next thing: a step with pending lines, then
    each item in To do.
 5. When the AI edits code, gicio re-reads the working tree. Changed hunks stay in their step, and new
@@ -143,16 +143,18 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
   for other languages). A file with a single hunk shows no hunk header of its own.
 - Per-line marks: click the gutter dot to toggle a line. Point at a block of changed lines and a
   "✓ block · N lines" button shows on it, to accept the whole block (and "↺ block" to take it back). Drag in the gutter to select a range, then accept it, put it off
-  for later, reset it or start a conversation about it (keyboard or the box next to the selection).
+  for later, reset it or start a conversation about it (keyboard, or the ✓ ⏸ • buttons and the box next to the
+  selection).
 - Accept whole code items at once: a "✓ fn new", "✓ struct Store", "✓ impl …", "✓ use ×4",
   "✓ thread_local!" (in C#: "✓ class Order", "✓ method GetAsync", "✓ property Name", "✓ using ×3")
   button shows on each changed item's first line while the pointer is on it (also in the right-click
   menu), and hunks inside a function offer to accept the enclosing one.
 - **To do**, the last step: everything still waiting for a decision, in one list with a filter by
-  kind: AI changes to keep or undo, conversations left for later, findings (AI reviews, clippy,
+  kind: AI changes to keep or undo, conversations not resolved yet, findings (AI reviews, clippy,
   dotnet build, changes beyond the description) and requirements the change does not meet yet.
   **Let the AI handle them** fixes, answers and implements all of it as AI jobs; below the list are
-  the lines you put off. The review counts as finished only when To do is empty.
+  the lines you put off. **+ Add new** writes a new item (a conversation about the whole change) in
+  the box of the conversations panel. The review counts as finished only when To do is empty.
 - File tree with per-file and per-folder progress. Files of the current step are marked, files currently
   on screen are highlighted, and the file under your pointer is highlighted more subtly. The selected
   step also lists its files right under it in the step list.
@@ -202,16 +204,22 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
   as markdown.
 
 **Talking to the AI**
-- The **Conversations** panel reads like a chat: the conversations about what is on screen (the
-  step, the file, To do or an AI change), oldest first, with the box to write in under them. Folded
-  above them: **Whole change** (`t`), with a one-click **summary** of the change (what it does, how,
-  risks, and where to look closely) and the conversation about the change as a whole; conversations
-  of other steps; and resolved ones.
-- Conversations about lines, a step or the whole change, with two actions:
-  - **Start conversation**: the AI answers now.
-  - **Add for later**: it waits in To do; **Let the AI handle them** sends all of them to the AI as
-    one task (like submitting a GitHub review), or you resolve them yourself.
-  Without an AI there is one action, **Add note**: open notes are in To do until resolved.
+- The **Conversations** panel shows one conversation at a time, picked in a strip of small tabs along
+  its edge. Every conversation has a number, **#1**, **#2**…, in the order they were started; the same
+  number marks its lines in the gutter, and hovering a tab says what it is about. The strip holds
+  **Δ**, the **whole change** (`t`), with a one-click **summary** of the change (what it does, how,
+  risks, and where to look closely) and the conversation about the change as a whole; the **open**
+  conversations; **+** for a new one; and, folded at the bottom, the **closed** (resolved) ones.
+- The panel has one box to write in, at its bottom, and it writes to what the panel shows: a reply in
+  the picked conversation (in a resolved one, the reply reopens it), or a new conversation about the
+  focused hunk, the step on screen or the whole change. Selected lines have their own box, next to
+  them. `Esc` goes from a reply to a new one.
+  - `↵` (**Start discussion**, or **Send** in a reply): the AI answers now. `⇧↵` starts a new line.
+  - `⌘↵` / `Ctrl+↵` (**Leave comment**): the same, but the AI does not answer now. **Let the AI
+    handle them** in To do answers all such comments as one task (like submitting a GitHub review),
+    or you resolve them yourself.
+  Every conversation not resolved is in To do. Without an AI there is one action, **Leave comment**
+  (`↵`).
 - With **AI may edit code** on, the AI fixes what you ask for, or a real bug it finds while
   answering; off, it only answers.
 - Conversations, findings and AI notes follow their code when it moves; when it is changed or removed
