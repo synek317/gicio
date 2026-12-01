@@ -31,7 +31,7 @@ impl fmt::Display for RemoteName {
 
 /// Host and project a remote URL points at, in any form git accepts for a server:
 /// `https://host/a/b.git`, `ssh://git@host:22/a/b`, `git@host:a/b.git`. `None` for local paths.
-fn location(url: &str) -> Option<(ForgeHost, ProjectPath)> {
+pub(super) fn location(url: &str) -> Option<(ForgeHost, ProjectPath)> {
     let (authority, path) = match url.split_once("://") {
         Some((_, rest)) => rest.split_once('/')?,
         // scp-like `[user@]host:path`, as long as no `/` comes before the `:`.

@@ -8,6 +8,7 @@
 pub mod comments;
 mod fetch;
 mod forge;
+mod forge_project;
 pub mod hand_back;
 mod home;
 mod host;
@@ -25,6 +26,7 @@ mod request_state;
 pub(crate) mod worktree;
 
 pub use forge::Forge;
+pub use forge_project::ForgeProject;
 pub use home::GicioHome;
 pub use host::ForgeHost;
 pub use info::PullRequestInfo;

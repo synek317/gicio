@@ -1,5 +1,5 @@
 // How the Sessions view describes and picks kept sessions.
-import type { RequestState, StoredItem, Unsaved } from './stored-sessions.svelte';
+import type { CurrentProject, RequestState, StoredItem, Unsaved } from './stored-sessions.svelte';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -67,3 +67,15 @@ export const KIND_TITLE: Record<StoredItem['kind'], string> = {
   local: 'Reviews of local changes',
   clone: 'Clones made by gicio',
 };
+
+/** "gicio" for a repository, "group/app" for a request's project; `null` when there is neither. */
+export function currentProjectName(p: CurrentProject | null): string | null {
+  const dir = p?.repo?.split(/[\\/]/).filter(Boolean).pop();
+  if (dir) return dir;
+  if (!p?.url) return null;
+  try {
+    return new URL(p.url).pathname.replace(/^\//, '').split(/\/(?:-\/)?(?:pull|merge_requests)\//)[0] || null;
+  } catch {
+    return null;
+  }
+}

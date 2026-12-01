@@ -6,7 +6,7 @@ use crate::publish::err;
 use crate::state::AppState;
 use gicio_core::pull_request::{LegacyDirs, PullRequestUrl, RequestState};
 use gicio_core::store::{ReviewFile, StoreKey};
-use gicio_core::stored::{self, Deleted, ItemId, OpenReview, StorageRoots, StoredItem};
+use gicio_core::stored::{self, CurrentProject, Deleted, ItemId, OpenReview, StorageRoots, StoredItem};
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager, State};
 
@@ -26,11 +26,21 @@ fn open_review(app: &AppHandle, state: &State<'_, AppState>) -> Option<OpenRevie
 }
 
 /// `repos`: the repositories the reviewer opened before, whose own reviews are listed too.
+/// `current_repo` and `current_request` name the project the reviewer is working on: the items
+/// that belong to it are marked `current`.
 #[tauri::command]
-pub async fn list_stored(app: AppHandle, state: State<'_, AppState>, repos: Vec<PathBuf>) -> Result<Vec<StoredItem>, CommandError> {
+pub async fn list_stored(app: AppHandle, state: State<'_, AppState>, repos: Vec<PathBuf>, current_repo: Option<PathBuf>, current_request: Option<PullRequestUrl>) -> Result<Vec<StoredItem>, CommandError> {
     let roots = roots(&app)?;
     let open = open_review(&app, &state);
-    tauri::async_runtime::spawn_blocking(move || stored::list(&roots, &repos, open.as_ref())).await.map_err(err)
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut items = stored::list(&roots, &repos, open.as_ref());
+        if let Some(project) = CurrentProject::new(current_repo.as_deref(), current_request.as_ref()) {
+            project.mark(&mut items);
+        }
+        items
+    })
+    .await
+    .map_err(err)
 }
 
 /// Deletes what the reviewer confirmed; `accept_unsaved` are the items whose unsaved work they

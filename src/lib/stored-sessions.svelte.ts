@@ -41,6 +41,14 @@ export interface StoredItem {
   usedBy: string[];
   /** The review open now: it cannot be deleted. */
   open: boolean;
+  /** Belongs to the project the reviewer is working on: shown apart from the rest. */
+  current: boolean;
+}
+
+/** The project the reviewer is working on: a repository (or review copy), a request, or both. */
+export interface CurrentProject {
+  repo: string | null;
+  url: string | null;
 }
 
 export interface Deleted {
@@ -67,8 +75,11 @@ class StoredSessions {
   error = $state('');
   /** By request URL, as the forge's CLI tells; missing while asked, `null` when it cannot tell. */
   states = $state<Record<string, RequestState | null>>({});
+  /** Its items are shown apart from the rest. */
+  current = $state<CurrentProject | null>(null);
 
-  show() {
+  show(current: CurrentProject | null) {
+    this.current = current;
     this.open = true;
     this.load();
   }
@@ -77,7 +88,7 @@ class StoredSessions {
     this.loading = true;
     this.error = '';
     try {
-      this.items = await call<StoredItem[]>('list_stored', { repos: repos() });
+      this.items = await call<StoredItem[]>('list_stored', { repos: repos(), currentRepo: this.current?.repo || null, currentRequest: this.current?.url || null });
       this.loadStates();
     } catch (e) {
       this.error = String(e);

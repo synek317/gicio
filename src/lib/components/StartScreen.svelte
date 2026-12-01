@@ -1,7 +1,7 @@
 <script lang="ts">
   import { toAppError, type AppError } from '../app-error';
   import InlineError from './InlineError.svelte';
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { open } from '@tauri-apps/plugin-dialog';
   import { api, inTauri } from '../api';
   import { defaultSettings, settings } from '../app-settings.svelte';
@@ -12,8 +12,11 @@
   import { loadRecent, saveRecent } from '../settings';
   import { takeStartDraft } from '../start-draft';
   import { baseOf, type StartOptions } from '../start-options';
-  import { discardKeptReviews, keptReviews, type KeptChoice, type KeptReview, type ReviewTarget } from '../kept-reviews';
+  import type { ReviewTarget } from '../kept-reviews';
+  import { KeptCheck, type StartHow } from '../kept-check.svelte';
+  import KeptHint from './KeptHint.svelte';
   import KeptReviewsPicker from './KeptReviewsPicker.svelte';
+  import type { LaunchArgs } from '../types';
   import { fitStartWindow } from '../window-size';
   import { stepCountReady } from '../step-count';
   const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
@@ -45,15 +48,22 @@
     if (card) fitStartWindow(card);
   });
   /** `--fresh`: the review about to open must not continue the saved one. */
-  let fresh = false;
-  /** Reviews of the same thing already kept, while the reviewer picks what to do with them. */
-  let kept = $state<{ target: ReviewTarget; reviews: KeptReview[]; choose: (c: KeptChoice | null) => void } | null>(null);
+  let fresh = $state(false);
+  /** Reviews of the same thing already kept: asked about as soon as the target is chosen. */
+  const kept = new KeptCheck({ continueNow: (how) => start(how), failed: (e) => (error = toAppError(e)) });
+  /** The command line was read: until then the repository may still change. */
+  let ready = $state(false);
 
   // `gicio [PATH] [--since REF] [--start] [--fresh]`: the command line wins over the defaults. Only
   // --start opens the review right away; otherwise this screen is always shown first.
   onMount(async () => {
     const args = await api.launchArgs().catch(() => null);
-    if (!args) return;
+    if (args) applyLaunchArgs(args);
+    ready = true;
+  });
+  onDestroy(() => kept.stop());
+
+  function applyLaunchArgs(args: LaunchArgs) {
     if (args.fresh) {
       const defaults = defaultSettings();
       fresh = true;
@@ -72,7 +82,7 @@
     }
     if (args.warning) error = toAppError(args.warning);
     if ((args.repo || args.pullRequest) && args.start) start();
-  });
+  }
 
   async function browse() {
     const dir = await open({ directory: true, multiple: false });
@@ -93,33 +103,24 @@
   /** What was just started over: its review is empty now, and starting it again is no question. */
   const startedOver: ReviewTarget | null = draft ? (draft.pullRequest ? { kind: 'request', url: draft.pullRequest } : { kind: 'repository', repo: draft.repo, base: baseOf(draft.options) }) : null;
 
-  /** How to start when reviews of the same thing are kept: continue one (`resume`), start anew
-   *  next to them (`fresh`), or delete them first. `null`: the reviewer changed their mind. */
-  async function askAboutKept(): Promise<{ fresh: boolean; resume: string | null } | null> {
-    const target = targetOf();
-    if (fresh || (startedOver && sameTarget(target, startedOver))) return { fresh, resume: null };
-    // Cannot tell (no such repository, a bad URL): opening says why.
-    const reviews = await keptReviews(target).catch(() => []);
-    if (!reviews.length) return { fresh: false, resume: null };
-    const choice = await new Promise<KeptChoice | null>((choose) => (kept = { target, reviews, choose }));
-    kept = null;
-    if (!choice) return null;
-    if (choice.kind === 'continue') return { fresh: false, resume: choice.name };
-    if (choice.kind === 'replace') await discardKeptReviews(target, reviews.map((r) => r.name));
-    return { fresh: true, resume: null };
-  }
+  /** Not asked about: `--fresh` starts anew anyway, and what was just started over is empty. */
+  const askable = (t: ReviewTarget) => !fresh && !(startedOver && sameTarget(t, startedOver));
 
-  async function discardOne(name: string) {
-    if (!kept) return;
-    await discardKeptReviews(kept.target, [name]);
-    kept.reviews = kept.reviews.filter((r) => r.name !== name);
-  }
+  /** Whether the picker was opened by Start review (rather than early). */
+  let askedOnStart = $state(false);
 
-  async function start() {
+  /** `how`: already chosen (continuing a kept review from the early question). */
+  async function start(how: StartHow | null = null) {
+    if (kept.asking) return;
     error = null;
     opening = true;
     try {
-      const how = await askAboutKept();
+      const t = targetOf();
+      if (!how && !askable(t)) how = { fresh, resume: null };
+      if (!how) {
+        askedOnStart = true;
+        how = await kept.howToStart(t).finally(() => (askedOnStart = false));
+      }
       if (!how) return;
       if (recent.repo) recent.recent = [recent.repo, ...recent.recent.filter((r) => r !== recent.repo)].slice(0, 8);
       saveRecent($state.snapshot(recent));
@@ -137,6 +138,13 @@
 
   const target = $derived(isPr ? !!pullRequestLabel(prUrl) : !!recent.repo && !(options.scope === 'since' && !options.base));
   const canStart = $derived(target && !(options.order === 'ai' && !noAi && !stepCountReady(options.steps)) && !opening);
+
+  // Asked about the kept reviews as soon as what to review is chosen, before the rest is set up.
+  const chosenTarget = $derived(ready && !opening && target ? targetOf() : null);
+  $effect(() => {
+    const t = chosenTarget && askable(chosenTarget) ? chosenTarget : null;
+    untrack(() => kept.watch(t));
+  });
   const name = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 </script>
 
@@ -144,7 +152,7 @@
 
 <div class="start" class:in-window={inTauri}>
   <div class="start-card" class:mac-titlebar={macTitleBar} bind:this={card}>
-    <div class="row"><h1>gicio</h1><span class="spacer"></span><ActivityLogButton /><button class="ghost small" onclick={() => storedSessions.show()} title="Kept reviews and clones, their disk usage, and cleaning up">Sessions</button><button class="ghost" onclick={() => (settings.open = true)} title="Settings">⚙ Settings</button></div>
+    <div class="row"><h1>gicio</h1><span class="spacer"></span><ActivityLogButton /><button class="ghost small" onclick={() => storedSessions.show({ repo: recent.repo || null, url: isPr && pullRequestLabel(prUrl) ? prUrl.trim() : null })} title="Kept reviews and clones, their disk usage, and cleaning up">Sessions</button><button class="ghost" onclick={() => (settings.open = true)} title="Settings">⚙ Settings</button></div>
 
     <div class="start-body">
       <div class="form-rows">
@@ -185,9 +193,10 @@
         <input type="checkbox" bind:checked={remember} /> Remember as defaults
       </label>
       <span class="spacer"></span>
-      <button class="primary big" disabled={!canStart} onclick={start}>{opening ? (kept ? 'Choosing…' : isPr ? 'Fetching…' : 'Opening…') : 'Start review'} <kbd>{isMac ? '⌘↵' : 'Ctrl+↵'}</kbd></button>
+      <KeptHint status={chosenTarget ? kept.status(chosenTarget) : null} choose={() => chosenTarget && kept.reask(chosenTarget)} />
+      <button class="primary big" disabled={!canStart} onclick={() => start()}>{opening ? (kept.asking ? 'Choosing…' : isPr ? 'Fetching…' : 'Opening…') : 'Start review'} <kbd>{isMac ? '⌘↵' : 'Ctrl+↵'}</kbd></button>
     </footer>
   </div>
 </div>
 
-{#if kept}<KeptReviewsPicker what={isPr ? (pullRequestLabel(prUrl) ?? prUrl) : `${name(recent.repo)} (${options.scope === 'uncommitted' ? 'uncommitted changes' : `since ${options.base}`})`} reviews={kept.reviews} choose={kept.choose} discard={discardOne} />{/if}
+{#if kept.asking}<KeptReviewsPicker what={isPr ? (pullRequestLabel(prUrl) ?? prUrl) : `${name(recent.repo)} (${options.scope === 'uncommitted' ? 'uncommitted changes' : `since ${options.base}`})`} reviews={kept.asking.reviews} choose={kept.asking.choose} discard={(n) => kept.discardOne(n)} early={!askedOnStart} />{/if}

@@ -78,4 +78,6 @@ pub struct StoredItem {
     pub used_by: Vec<PathBuf>,
     /// The review open in gicio right now: it cannot be deleted.
     pub open: bool,
+    /// Belongs to the project the reviewer is working on (see `CurrentProject`).
+    pub current: bool,
 }

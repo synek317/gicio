@@ -15,16 +15,12 @@
     prUrl = $bindable(),
     repo = null,
     idPrefix = 'opt',
-    stageWarning = true,
   }: {
     options: StartOptions;
     form: BackendForm;
     prUrl?: string;
     repo?: string | null;
     idPrefix?: string;
-    /** Warn next to "Staged in git" that the index is emptied first; an open review warns itself, only
-     *  when it is not staging in git yet. */
-    stageWarning?: boolean;
   } = $props();
   const prLabel = $derived(prUrl ? pullRequestLabel(prUrl) : null);
   let refs = $state<string[]>([]);
@@ -85,7 +81,6 @@
           title={uncommitted ? 'Accepted lines (also parts of files) go to the git index and nothing else does, so you can commit exactly what you reviewed.' : 'Only for uncommitted changes.'}
           onclick={() => (options.stage = 'index')}>Staged in git</button>
       </div>
-      {#if stageWarning && uncommitted && options.stage === 'index'}<span class="warn-text small">Everything staged now is unstaged first.</span>{/if}
     </div>
   </div>
 </div>

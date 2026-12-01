@@ -5,7 +5,10 @@
 
   // Asked when a review is started and reviews of the same thing are already kept: continue one of
   // them, start a new one next to them, or delete them and start anew. `discard` deletes one.
-  let { what, reviews, choose, discard }: { what: string; reviews: KeptReview[]; choose: (c: KeptChoice | null) => void; discard: (name: string) => Promise<void> } = $props();
+  // `early`: asked as soon as the repository or request was chosen, so a new review is only set up
+  // (Start review opens it), while continuing opens the kept one right away.
+  let { what, reviews, choose, discard, early = false }: { what: string; reviews: KeptReview[]; choose: (c: KeptChoice | null) => void; discard: (name: string) => Promise<void>; early?: boolean } = $props();
+  const newVerb = $derived(early ? 'set up' : 'start');
 
   /** The row whose Delete was pressed once: a second press deletes it. */
   let arming = $state<string | null>(null);
@@ -32,8 +35,8 @@
   }
 
   async function replace() {
-    const msg = `Delete ${reviews.length === 1 ? 'the kept review' : `all ${reviews.length} kept reviews`} of ${what} and start a new one? Their progress and discussions are deleted for good; code is not touched.`;
-    if (await confirm(msg, 'Delete and start new')) choose({ kind: 'replace' });
+    const msg = `Delete ${reviews.length === 1 ? 'the kept review' : `all ${reviews.length} kept reviews`} of ${what} and ${newVerb} a new one? Their progress and discussions are deleted for good; code is not touched.`;
+    if (await confirm(msg, `Delete and ${newVerb} new`)) choose({ kind: 'replace' });
   }
 </script>
 
@@ -77,10 +80,10 @@
       <button class="ghost" onclick={() => choose(null)}>Cancel</button>
       <span class="spacer"></span>
       {#if reviews.length}
-        <button class="danger" disabled={busy} onclick={replace} title="Delete the reviews above, then start a new one">Delete {reviews.length === 1 ? 'it' : 'all'} and start new</button>
-        <button disabled={busy} onclick={() => choose({ kind: 'new' })} title="Start a new review; the ones above stay, moved aside, to come back to">Start new, keep {reviews.length === 1 ? 'it' : 'them'}</button>
+        <button class="danger" disabled={busy} onclick={replace} title="Delete the reviews above, then {newVerb} a new one">Delete {reviews.length === 1 ? 'it' : 'all'} and {newVerb} new</button>
+        <button disabled={busy} onclick={() => choose({ kind: 'new' })} title="{early ? 'Set up a new review (Start review opens it)' : 'Start a new review'}; the ones above stay, moved aside, to come back to">{early ? 'Set up new' : 'Start new'}, keep {reviews.length === 1 ? 'it' : 'them'}</button>
       {:else}
-        <button class="primary" bind:this={first} onclick={() => choose({ kind: 'new' })}>Start new review</button>
+        <button class="primary" bind:this={first} onclick={() => choose({ kind: 'new' })}>{early ? 'Set up a new review' : 'Start new review'}</button>
       {/if}
     </footer>
   </div>

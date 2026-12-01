@@ -3,7 +3,7 @@ import type { Deleted, RequestState, StoredItem } from './stored-sessions.svelte
 
 const DAY = 24 * 60 * 60 * 1000;
 const clean = { uncommitted: 0, unpushed: 0, unknown: false };
-const base = { created: null, detail: null, url: null, progress: null, setAside: false, unsaved: clean, usedBy: [], open: false };
+const base = { created: null, detail: null, url: null, progress: null, setAside: false, unsaved: clean, usedBy: [], open: false, current: false };
 
 let items: StoredItem[] = [
   { ...base, id: 'request:gitlab.com/group/app@mr-412', kind: 'request', location: 'home', title: 'group/app MR !412', detail: 'Retry failed uploads', url: 'https://gitlab.com/group/app/-/merge_requests/412', dir: '/Users/me/.gicio/gitlab.com/group/app@mr-412', paths: ['/Users/me/.gicio/gitlab.com/group/app@mr-412', '/Users/me/.gicio/gitlab.com/group/app@mr-412.json'], size: 184_000_000, created: Date.now() - 3 * DAY, modified: Date.now() - 2 * 60 * 60 * 1000, progress: { marked: 120, total: 340 }, unsaved: { uncommitted: 2, unpushed: 1, unknown: false }, open: true },
@@ -16,10 +16,17 @@ let items: StoredItem[] = [
 
 const states: Record<string, RequestState> = { 'https://github.com/owner/lib/pull/87': 'merged', 'https://gitlab.com/group/app/-/merge_requests/412': 'open' };
 
+/** Roughly what the backend tells by the repositories' remotes: the same project path. */
+function isCurrent(item: StoredItem, repo: string | null, request: string | null): boolean {
+  const name = (repo ?? '').split('/').filter(Boolean).pop() ?? (request ? new URL(request).pathname.split('/')[2] : null);
+  if (!name) return false;
+  return item.dir === repo || (item.url ?? item.dir ?? '').split(/[/@]/).includes(name);
+}
+
 export async function mockStored(cmd: string, args: Record<string, any>): Promise<unknown> {
   switch (cmd) {
     case 'list_stored':
-      return structuredClone(items);
+      return structuredClone(items).map((i) => ({ ...i, current: isCurrent(i, args.currentRepo, args.currentRequest) }));
     case 'pull_request_states':
       await new Promise((r) => setTimeout(r, 400));
       return (args.urls as string[]).map((u) => states[u] ?? null);

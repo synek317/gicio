@@ -76,6 +76,7 @@ fn request_item(r: &FoundRequest) -> StoredItem {
         unsaved,
         used_by: Vec::new(),
         open: false,
+        current: false,
         paths,
     }
 }
@@ -105,6 +106,7 @@ fn clone_item(dir: &Path, location: Location, roots: &StorageRoots) -> StoredIte
         unsaved: Unsaved::of_clone(dir),
         used_by: review_copies_of(dir),
         open: false,
+        current: false,
     }
 }
 
@@ -147,6 +149,7 @@ fn local_item(r: &FoundReview) -> StoredItem {
         unsaved: Unsaved::default(),
         used_by: Vec::new(),
         open: false,
+        current: false,
     }
 }
 

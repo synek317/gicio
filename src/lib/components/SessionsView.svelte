@@ -1,20 +1,23 @@
 <script lang="ts">
   import { app } from '../state.svelte';
-  import { deletable, finished, formatBytes, KIND_TITLE, olderThan } from '../stored-format';
-  import { storedSessions as store, type StoredItem, type StoredKind } from '../stored-sessions.svelte';
-  import SessionRow from './SessionRow.svelte';
+  import { currentProjectName, deletable, finished, formatBytes, olderThan } from '../stored-format';
+  import { storedSessions as store, type StoredItem } from '../stored-sessions.svelte';
+  import SelectAllBox from './SelectAllBox.svelte';
+  import SessionGroups from './SessionGroups.svelte';
   import SessionsDeleteConfirm from './SessionsDeleteConfirm.svelte';
 
   // Sessions: every review gicio keeps (requests and local changes, also where older versions kept
   // them) and gicio's clones, with the disk space each takes, to clean up one by one or in bulk.
+  // What belongs to the project the reviewer is working on comes first, apart from the rest.
   let selected = $state<string[]>([]);
   let days = $state(30);
   let confirming = $state<StoredItem[] | null>(null);
   let failures = $state<{ title: string; reason: string }[]>([]);
   let deleting = $state(false);
 
-  const kinds: StoredKind[] = ['request', 'local', 'clone'];
-  const groups = $derived(kinds.map((kind) => ({ kind, items: store.items.filter((i) => i.kind === kind) })).filter((g) => g.items.length));
+  const here = $derived(store.items.filter((i) => i.current));
+  const elsewhere = $derived(store.items.filter((i) => !i.current));
+  const projectName = $derived(currentProjectName(store.current));
   const total = $derived(store.items.reduce((n, i) => n + i.size, 0));
   const chosen = $derived(store.items.filter((i) => selected.includes(i.id)));
   const chosenSize = $derived(chosen.reduce((n, i) => n + i.size, 0));
@@ -28,6 +31,11 @@
 
   function toggle(id: string) {
     selected = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id];
+  }
+
+  /** Selects (or unselects) all of `ids`, leaving the rest as it is. */
+  function setAll(ids: string[], on: boolean) {
+    selected = on ? [...new Set([...selected, ...ids])] : selected.filter((id) => !ids.includes(id));
   }
 
   /** Adds to the selection everything that matches. */
@@ -73,6 +81,7 @@
     </header>
 
     <div class="toolbar row">
+      <SelectAllBox items={store.items} {selected} set={setAll} label="All" />
       <span class="muted">Select:</span>
       {#each presets as p}<button class="chip" title={p.title} onclick={() => pick(p.match)}>{p.label}</button>{/each}
       <select bind:value={days} aria-label="Days">{#each [7, 30, 90, 180] as d}<option value={d}>{d} days</option>{/each}</select>
@@ -91,18 +100,18 @@
     {#if store.error}<div class="error">{store.error}</div>{/if}
 
     <div class="list">
-      {#each groups as g (g.kind)}
-        <section>
-          <h3><span>{KIND_TITLE[g.kind]}</span><span class="muted">{g.items.length} · {sum(g.items)}</span></h3>
-          <ul>
-            {#each g.items as item (item.id)}
-              <SessionRow {item} state={item.url ? store.states[item.url] : null} selected={selected.includes(item.id)} toggle={() => toggle(item.id)} remove={() => (confirming = [item])} />
-            {/each}
-          </ul>
-        </section>
-      {:else}
+      {#if !store.items.length}
         <p class="muted empty">{store.loading ? 'Looking…' : 'Nothing kept: no reviews of requests, no clones, and no saved reviews in the repositories opened before.'}</p>
-      {/each}
+      {:else if here.length}
+        <div class="project"><SelectAllBox items={here} {selected} set={setAll} label={projectName ? `This project · ${projectName}` : 'This project'} /><span class="muted">{here.length} · {sum(here)}</span></div>
+        <SessionGroups items={here} {selected} {toggle} remove={(item) => (confirming = [item])} />
+        {#if elsewhere.length}
+          <div class="project other"><SelectAllBox items={elsewhere} {selected} set={setAll} label="Other projects" /><span class="muted">{elsewhere.length} · {sum(elsewhere)}</span></div>
+          <SessionGroups items={elsewhere} {selected} {toggle} remove={(item) => (confirming = [item])} />
+        {/if}
+      {:else}
+        <SessionGroups items={store.items} {selected} {toggle} remove={(item) => (confirming = [item])} />
+      {/if}
     </div>
     <p class="muted foot">Only what gicio made is deleted: review copies and clones in ~/.gicio (and where older versions kept them), and saved progress. Your own checkouts stay as they are. Local reviews are found in the repositories opened from the start screen.</p>
   </div>
@@ -117,9 +126,9 @@
   .toolbar { padding: 0 14px; gap: 6px; flex-wrap: wrap; }
   .toolbar select { flex: none; width: auto; font-size: 12px; }
   .list { flex: 1; overflow: auto; border-top: 1px solid var(--border); }
-  h3 { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; margin: 0; padding: 6px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; background: var(--bg2, var(--bg)); border-bottom: 1px solid var(--border); }
-  h3 .muted { text-transform: none; letter-spacing: 0; font-weight: 400; }
-  ul { list-style: none; margin: 0; padding: 0; }
+  .project { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; font-weight: 600; font-size: 13px; border-bottom: 1px solid var(--border); }
+  .project.other { margin-top: 16px; border-top: 1px solid var(--border); }
+  .project .muted { font-weight: 400; font-size: 12px; }
   .empty { padding: 24px 14px; margin: 0; }
   .foot { margin: 0; padding: 0 14px 12px; font-size: 11px; line-height: 1.5; }
   .failures { margin: 0 14px; padding: 6px 10px; border: 1px solid var(--err); border-radius: 6px; font-size: 12px; }
