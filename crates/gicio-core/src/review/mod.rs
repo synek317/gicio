@@ -26,7 +26,7 @@ mod session_suggestions;
 mod signature;
 mod snapshot;
 mod state;
-mod thread;
+mod discussion;
 
 pub use agent_change::{AgentChange, ChangeStatus};
 pub use ai_conclusions::AiConclusions;
@@ -50,4 +50,4 @@ pub use session_reread::Reread;
 pub use signature::{compare, line_signature, similarity};
 pub use snapshot::Snapshot;
 pub use state::ReviewState;
-pub use thread::{Anchor, Author, Message, MessageKind, Thread, ThreadStatus};
+pub use discussion::{Anchor, Author, Discussion, DiscussionStatus, Message, MessageKind};

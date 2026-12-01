@@ -17,8 +17,16 @@ let mockLsp: LspStatus = lspParam
   : { state: 'off', server: null, extensions: [], install: null };
 
 async function load(): Promise<Fixture> {
-  fixture ??= await (await fetch('/dev-fixture.json')).json();
+  fixture ??= upgrade(await (await fetch('/dev-fixture.json')).json());
   return fixture!;
+}
+
+/** A fixture dumped before threads were called discussions has them under the older names. */
+function upgrade(f: Fixture & { snapshot: { threads?: Snapshot['discussions'] }; jobs?: (JobInfo & { thread?: string | null })[] }): Fixture {
+  const { threads, ...snapshot } = f.snapshot;
+  f.snapshot = { ...snapshot, discussions: snapshot.discussions ?? threads ?? [] } as Snapshot;
+  for (const j of f.jobs ?? []) if (j.discussion === undefined) j.discussion = j.thread ?? null;
+  return f;
 }
 
 function lineText(s: Snapshot, k: LineKey): string | null {
@@ -51,7 +59,7 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
     case 'open_session':
       if (args.fresh) {
         s.marks = [];
-        s.threads = [];
+        s.discussions = [];
         s.intent = null;
         undo = [];
       }
@@ -81,11 +89,11 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
     case 'refresh':
       return bump();
     case 'launch_args': {
-      // Simulates `gicio PATH [--since REF] [--start] [--fresh]` with `?repo=…&since=…&start&fresh`.
+      // Simulates `gicio PATH|URL [--since REF] [--start] [--fresh]` with `?repo=…&pr=…&since=…&start&fresh`.
       const q = new URLSearchParams(location.search);
       if (launchGiven || !q.get('repo')) return null;
       launchGiven = true;
-      return { repo: q.get('repo'), since: q.get('since'), start: q.has('start'), fresh: q.has('fresh'), warning: null };
+      return { repo: q.get('repo'), since: q.get('since'), start: q.has('start'), fresh: q.has('fresh'), pullRequest: q.get('pr'), warning: null };
     }
     case 'list_refs':
       return ['main', 'HEAD~1'];
@@ -110,15 +118,17 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
       s.marks = undo.pop() ?? s.marks;
       return bump();
     case 'sync_pull_request_comments': {
-      if (s.threads.some((t) => t.remote)) return { added: 0, snapshot: bump() };
+      if (s.discussions.some((t) => t.remote)) return { added: 0, snapshot: bump() };
       const f = s.files[0];
       const line = f.hunks[0]?.lines.find((l) => l.newNo)?.newNo ?? 1;
-      s.threads.push({ id: 't-remote', chunk: null, anchor: { path: f.path, side: 'new', start: line, end: line, excerpt: '' }, status: 'open', allowEdits: true, busy: false, remote: { kind: 'gitHubReview', root: 501 },
+      s.discussions.push({ id: 't-remote', chunk: null, anchor: { path: f.path, side: 'new', start: line, end: line, excerpt: '' }, status: 'open', allowEdits: true, busy: false, remote: { kind: 'gitHubReview', root: 501 },
         messages: [{ author: { kind: 'remote', login: 'octocat' }, kind: 'text', body: 'Why is this needed?', at: Date.now() / 1000, remote: 501 }] });
       return { added: 1, snapshot: bump() };
     }
     case 'post_to_pull_request': {
-      const t = s.threads.find((t) => t.id === args.thread)!;
+      // `?postfail`: the forge cannot be reached (the comment stays here, with Retry).
+      if (new URLSearchParams(location.search).has('postfail')) throw new Error('gh: error connecting to api.github.com');
+      const t = s.discussions.find((t) => t.id === args.discussion)!;
       t.messages[args.message].remote = 900 + args.message;
       t.remote ??= { kind: 'gitHubReview', root: 900 + args.message };
       return bump();
@@ -155,13 +165,13 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
       (window as any).__handBack = p;
       return { done, link, snapshot: bump() };
     }
-    case 'create_thread': {
-      const id = `t${s.threads.length + 100}`;
-      s.threads.push({ id, chunk: args.chunk, anchor: args.anchor ? { ...args.anchor, excerpt: '' } : null, status: 'open', allowEdits: args.allowEdits, messages: [], busy: false });
+    case 'create_discussion': {
+      const id = `t${s.discussions.length + 100}`;
+      s.discussions.push({ id, chunk: args.chunk, anchor: args.anchor ? { ...args.anchor, excerpt: '' } : null, status: 'open', allowEdits: args.allowEdits, messages: [], busy: false });
       return id;
     }
     case 'send_message': {
-      const t = s.threads.find((t) => t.id === args.thread)!;
+      const t = s.discussions.find((t) => t.id === args.discussion)!;
       t.messages.push({ author: { kind: 'human' }, kind: 'text', body: args.body, at: Date.now() / 1000 });
       t.status = 'open';
       if (args.mode === 'ask') {
@@ -169,13 +179,13 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
         // Pretend the AI edited the first file.
         const id = `a${s.changes.length + 1}`;
         const path = s.files[0].path;
-        s.changes.push({ id, title: args.body.slice(0, 60), by: 'mock', thread: t.id, files: [path], status: 'pending' });
+        s.changes.push({ id, title: args.body.slice(0, 60), by: 'mock', discussion: t.id, files: [path], status: 'pending' });
         t.messages.push({ author: { kind: 'system' }, kind: 'codeChanged', body: `Code changed in \`${path}\` (shown right after this step).`, at: Date.now() / 1000, change: id });
       }
       return bump();
     }
-    case 'set_thread_status':
-      s.threads.find((t) => t.id === args.thread)!.status = args.status;
+    case 'set_discussion_status':
+      s.discussions.find((t) => t.id === args.discussion)!.status = args.status;
       return bump();
     case 'plan_ai':
     case 'replan_ai':
@@ -210,7 +220,7 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
       return cmd === 'accept_change' ? bump() : [bump(), []];
     }
     case 'answer_comments':
-      for (const t of s.threads.filter((t) => t.status === 'open' && t.messages.findLast((m: any) => m.kind === 'text')?.author.kind === 'human')) {
+      for (const t of s.discussions.filter((t) => t.status === 'open' && t.messages.findLast((m: any) => m.kind === 'text')?.author.kind === 'human')) {
         t.messages.push({ author: { kind: 'ai', backend: 'mock' }, kind: 'text', body: 'Mock: answered.', at: Date.now() / 1000 });
       }
       return bump();
@@ -274,7 +284,7 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
       return null;
     case 'reset_review':
       s.marks = [];
-      s.threads = [];
+      s.discussions = [];
       undo = [];
       return bump();
     case 'read_file': {

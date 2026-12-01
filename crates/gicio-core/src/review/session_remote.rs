@@ -1,19 +1,19 @@
 //! The comments of the pull or merge request under review, as discussions of the review: read
 //! from the forge, and the reviewer's (or the AI's) messages posted back.
 
-use super::{locate, Anchor, Author, Message, MessageKind, Session, Thread, ThreadStatus};
+use super::{locate, Anchor, Author, Message, MessageKind, Session, Discussion, DiscussionStatus};
 use crate::diff::Side;
-use crate::domain::{FilePath, GitRef, ThreadId};
+use crate::domain::{DiscussionId, FilePath, GitRef};
 use crate::git;
 use crate::pull_request::comments::{paired_line, CommentTarget, InlinePosition, Posted, RemoteDiscussion, RemoteNoteId};
 use anyhow::{bail, Context, Result};
 use std::collections::HashSet;
 
 impl Session {
-    /// Adds what is new on the forge: new discussions become threads, new comments messages of
-    /// theirs. A resolved thread with a new comment opens again. Returns how many comments are new.
+    /// Adds what is new on the forge: new discussions become discussions, new comments messages of
+    /// theirs. A resolved discussion with a new comment opens again. Returns how many comments are new.
     pub fn merge_remote(&mut self, discussions: Vec<RemoteDiscussion>) -> usize {
-        let mut known: HashSet<RemoteNoteId> = self.state.threads.iter().flat_map(|t| t.messages.iter().filter_map(|m| m.remote)).collect();
+        let mut known: HashSet<RemoteNoteId> = self.state.discussions.iter().flat_map(|t| t.messages.iter().filter_map(|m| m.remote)).collect();
         let mut added = 0;
         for d in discussions {
             let messages: Vec<Message> = d
@@ -26,10 +26,10 @@ impl Session {
                 continue;
             }
             added += messages.len();
-            if let Some(t) = self.state.threads.iter_mut().find(|t| t.remote.as_ref() == Some(&d.thread)) {
+            if let Some(t) = self.state.discussions.iter_mut().find(|t| t.remote.as_ref() == Some(&d.thread)) {
                 t.messages.extend(messages);
-                if t.status == ThreadStatus::Resolved {
-                    t.status = ThreadStatus::Open;
+                if t.status == DiscussionStatus::Resolved {
+                    t.status = DiscussionStatus::Open;
                 }
                 continue;
             }
@@ -37,9 +37,9 @@ impl Session {
                 let excerpt = if a.outdated { String::new() } else { self.committed_excerpt(&a.path, a.side, a.start, a.end) };
                 Anchor { path: a.path, side: a.side, start: a.start, end: a.end, excerpt, outdated: a.outdated }
             });
-            let id = self.state.next_thread_id();
-            let status = if d.resolved { ThreadStatus::Resolved } else { ThreadStatus::Open };
-            self.state.threads.push(Thread { id, chunk: None, anchor, status, allow_edits: true, messages, busy: false, remote: Some(d.thread), ai: None });
+            let id = self.state.next_discussion_id();
+            let status = if d.resolved { DiscussionStatus::Resolved } else { DiscussionStatus::Open };
+            self.state.discussions.push(Discussion { id, chunk: None, anchor, status, allow_edits: true, messages, busy: false, remote: Some(d.thread), ai: None });
         }
         if added > 0 {
             // Forge lines count in the request's commits; local edits may have moved the code.
@@ -64,12 +64,12 @@ impl Session {
         String::from_utf8(git::show_file(&self.state.repo, &commit, path).ok()?).ok()
     }
 
-    /// Where message `index` of `thread` goes on the pull or merge request, and its text.
-    pub fn comment_target(&self, thread: &ThreadId, index: usize) -> Result<(CommentTarget, String)> {
+    /// Where message `index` of `discussion` goes on the pull or merge request, and its text.
+    pub fn comment_target(&self, discussion: &DiscussionId, index: usize) -> Result<(CommentTarget, String)> {
         if self.state.pull_request.is_none() {
             bail!("this review is not of a pull or merge request");
         }
-        let t = self.thread(thread)?;
+        let t = self.discussion(discussion)?;
         let m = t.messages.get(index).context("no such message")?;
         if m.remote.is_some() {
             bail!("this message is already on the pull request");
@@ -106,9 +106,9 @@ impl Session {
         Ok(InlinePosition { path: a.path.clone(), old_path, side: a.side, start, end, paired: paired_line(&base, &head, a.side, end) })
     }
 
-    /// Remembers that message `index` of `thread` is now on the forge, and which discussion it is.
-    pub fn mark_posted(&mut self, thread: &ThreadId, index: usize, posted: Posted) -> Result<()> {
-        let t = self.thread_mut(thread)?;
+    /// Remembers that message `index` of `discussion` is now on the forge, and which discussion it is.
+    pub fn mark_posted(&mut self, discussion: &DiscussionId, index: usize, posted: Posted) -> Result<()> {
+        let t = self.discussion_mut(discussion)?;
         t.remote.get_or_insert(posted.thread);
         t.messages.get_mut(index).context("no such message")?.remote = Some(posted.note);
         Ok(())
@@ -162,25 +162,25 @@ mod tests {
     fn comments_follow_their_code_and_are_merged_once() {
         let mut s = open("merge");
         assert_eq!(s.merge_remote(vec![on_line_2(vec![note(1, "why?")], true)]), 1);
-        let t = &s.state.threads[0];
+        let t = &s.state.discussions[0];
         let a = t.anchor.as_ref().unwrap();
         assert_eq!((a.start, a.excerpt.as_str()), (3, "fn reviewed() {}"));
-        assert_eq!(t.status, ThreadStatus::Resolved);
+        assert_eq!(t.status, DiscussionStatus::Resolved);
         assert!(matches!(&t.messages[0].author, Author::Remote { login } if login == "ann"));
 
         assert_eq!(s.merge_remote(vec![on_line_2(vec![note(1, "why?"), note(2, "ping")], true)]), 1);
-        assert_eq!(s.state.threads.len(), 1);
-        assert_eq!(s.state.threads[0].messages.len(), 2);
-        assert_eq!(s.state.threads[0].status, ThreadStatus::Open);
+        assert_eq!(s.state.discussions.len(), 1);
+        assert_eq!(s.state.discussions[0].messages.len(), 2);
+        assert_eq!(s.state.discussions[0].status, DiscussionStatus::Open);
     }
 
     #[test]
-    fn new_threads_are_placed_on_committed_lines_then_replied_to() {
+    fn new_discussions_are_placed_on_committed_lines_then_replied_to() {
         let mut s = open("post");
         let at = |s: &Session, line: u32| Anchor { path: FilePath::new("a.rs").unwrap(), side: Side::New, start: line, end: line, excerpt: s.excerpt_of(&FilePath::new("a.rs").unwrap(), Side::New, line, line), outdated: false };
-        let added = s.create_thread(None, Some(at(&s, 3)), false);
+        let added = s.create_discussion(None, Some(at(&s, 3)), false);
         s.push_message(&added, Message::new(Author::Human, MessageKind::Text, "rename?")).unwrap();
-        let unchanged = s.create_thread(None, Some(at(&s, 2)), false);
+        let unchanged = s.create_discussion(None, Some(at(&s, 2)), false);
         s.push_message(&unchanged, Message::new(Author::Human, MessageKind::Text, "ok")).unwrap();
 
         let (target, body) = s.comment_target(&added, 0).unwrap();
@@ -198,7 +198,7 @@ mod tests {
     #[test]
     fn only_reviews_of_requests_post_and_only_real_messages() {
         let mut s = open("guards");
-        let t = s.create_thread(None, None, false);
+        let t = s.create_discussion(None, None, false);
         s.push_message(&t, Message::new(Author::System, MessageKind::Text, "note")).unwrap();
         assert!(s.comment_target(&t, 0).is_err());
         s.push_message(&t, Message::new(Author::Human, MessageKind::Text, "general")).unwrap();

@@ -9,9 +9,9 @@ const labels: Record<ProgressState, string> = {
   done: 'Done',
 };
 
-/** A step whose lines are all reviewed can still wait for its conversations (see `withThreads`). */
+/** A step whose lines are all reviewed can still wait for its discussions (see `withDiscussions`). */
 function labelOf(st: ProgressState, p: Progress): string {
-  if (st === 'started' && p.pending === 0) return 'Conversations still open';
+  if (st === 'started' && p.pending === 0) return 'Discussions still open';
   return labels[st];
 }
 

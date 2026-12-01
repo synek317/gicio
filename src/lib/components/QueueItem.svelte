@@ -11,7 +11,7 @@
 
   const p = $derived(app.chunkProgress(c));
   const st = $derived(app.stepState(c));
-  const threads = $derived(app.snap?.threads.filter((t) => t.chunk === c.id && t.status === 'open').length ?? 0);
+  const discussions = $derived(app.snap?.discussions.filter((t) => t.chunk === c.id && t.status === 'open').length ?? 0);
   const active = $derived(app.view?.kind === 'chunk' && app.view.id === c.id);
 
   let item: HTMLElement | undefined = $state();
@@ -27,7 +27,7 @@
     <span class="qtext">
       <span class="qtitle">{label}. {c.title}</span>
       {#if st !== 'done'}
-        <span class="qmeta">{p.total} lines{#if threads} · 💬 {threads}{/if}{#if c.notes?.length} · ? {c.notes.length}{/if}{#if c.origin.kind === 'followUp'} · follow-up{/if}</span>
+        <span class="qmeta">{p.total} lines{#if discussions} · 💬 {discussions}{/if}{#if c.notes?.length} · ? {c.notes.length}{/if}{#if c.origin.kind === 'followUp'} · follow-up{/if}</span>
         <ProgressBar {p} thin />
       {/if}
     </span>

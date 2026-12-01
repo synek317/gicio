@@ -6,8 +6,8 @@ use crate::state::AppState;
 use crate::worktree_before::worktree_before;
 use gicio_core::ai::{self, AccessMode};
 use gicio_core::diff::Side;
-use gicio_core::domain::{ChunkId, FilePath, ThreadId, TreeId};
-use gicio_core::review::{export_markdown, Author, Finding, FindingId, FindingStatus, HunkRef, Message, MessageKind, Snapshot, Thread};
+use gicio_core::domain::{ChunkId, DiscussionId, FilePath, TreeId};
+use gicio_core::review::{export_markdown, Author, Finding, FindingId, FindingStatus, HunkRef, Message, MessageKind, Snapshot, Discussion};
 use serde::Deserialize;
 use std::collections::HashSet;
 use tauri::{AppHandle, Manager};
@@ -21,14 +21,14 @@ pub async fn answer_comments(app: AppHandle) -> Result<Snapshot, CommandError> {
 /// Marks the comments as being answered and starts the AI on them. Blocking.
 fn start_answering(app: &AppHandle, state: &AppState) -> Result<Snapshot, CommandError> {
     let mut s = state.session()?;
-    let waiting: Vec<&Thread> = s.state.threads.iter().filter(|t| t.awaits_answer()).collect();
+    let waiting: Vec<&Discussion> = s.state.discussions.iter().filter(|t| t.awaits_answer()).collect();
     if waiting.is_empty() {
         return Err("no comments waiting for an answer".into());
     }
     let mode = if waiting.iter().any(|t| t.allow_edits) { AccessMode::Edit } else { AccessMode::ReadOnly };
-    let threads: Vec<ThreadId> = waiting.iter().map(|t| t.id.clone()).collect();
-    let prompt = ai::build_review_prompt(&s, &threads, &state.settings.instructions());
-    for t in s.state.threads.iter_mut().filter(|t| threads.contains(&t.id)) {
+    let discussions: Vec<DiscussionId> = waiting.iter().map(|t| t.id.clone()).collect();
+    let prompt = ai::build_review_prompt(&s, &discussions, &state.settings.instructions());
+    for t in s.state.discussions.iter_mut().filter(|t| discussions.contains(&t.id)) {
         t.busy = true;
     }
     s.touch();
@@ -39,41 +39,41 @@ fn start_answering(app: &AppHandle, state: &AppState) -> Result<Snapshot, Comman
     tauri::async_runtime::spawn(async move {
         let state = app.state::<AppState>();
         let _turn = state.jobs.edit_lock.lock().await;
-        let title = format!("Answer {} comment(s)", threads.len());
+        let title = format!("Answer {} comment(s)", discussions.len());
         let before = if mode == AccessMode::Edit { worktree_before(&repo).await } else { None };
         let res = run_ai_job(&app, JobKind::Review, &title, &backend, &repo, &prompt, mode).await;
         let by = backend.label();
-        let _ = off_main(&app, move |app, state| end_answering(app, state, &threads, (&title, &by, before), res)).await;
+        let _ = off_main(&app, move |app, state| end_answering(app, state, &discussions, (&title, &by, before), res)).await;
     });
     Ok(snap)
 }
 
-/// Puts the AI's replies in their threads and records what it changed, as `(title, by, before)`
+/// Puts the AI's replies in their discussions and records what it changed, as `(title, by, before)`
 /// says. Blocking.
-fn end_answering(app: &AppHandle, state: &AppState, threads: &[ThreadId], (title, by, before): (&str, &str, Option<TreeId>), res: Result<String, CommandError>) -> Result<(), CommandError> {
+fn end_answering(app: &AppHandle, state: &AppState, discussions: &[DiscussionId], (title, by, before): (&str, &str, Option<TreeId>), res: Result<String, CommandError>) -> Result<(), CommandError> {
     let mut s = state.session()?;
     let author = Author::Ai { backend: by.to_string() };
     match &res {
         Ok(answer) => match ai::parse_review_replies(answer) {
             Some(replies) => {
                 for r in replies {
-                    let _ = s.push_message(&ThreadId::from_raw(r.thread), Message::new(author.clone(), MessageKind::Text, r.reply.trim()));
+                    let _ = s.push_message(&DiscussionId::from_raw(r.discussion), Message::new(author.clone(), MessageKind::Text, r.reply.trim()));
                 }
             }
             None => {
-                let _ = s.push_message(&threads[0], Message::new(author.clone(), MessageKind::Text, answer.trim()));
+                let _ = s.push_message(&discussions[0], Message::new(author.clone(), MessageKind::Text, answer.trim()));
             }
         },
         Err(e) => {
-            let _ = s.push_message(&threads[0], Message::new(Author::System, MessageKind::Error, e.to_string()));
+            let _ = s.push_message(&discussions[0], Message::new(Author::System, MessageKind::Error, e.to_string()));
         }
     }
-    let _ = s.refresh(Some((None, title.to_string(), Some(threads[0].clone()))));
-    if let Some(change) = s.record_change(before, title, by, Some(threads[0].clone())) {
+    let _ = s.refresh(Some((None, title.to_string(), Some(discussions[0].clone()))));
+    if let Some(change) = s.record_change(before, title, by, Some(discussions[0].clone())) {
         let body = format!("Code changed in {}; added as a step at the end.", s.change_files(&change));
-        let _ = s.push_message(&threads[0], Message::new(Author::System, MessageKind::CodeChanged, body).with_change(Some(change)));
+        let _ = s.push_message(&discussions[0], Message::new(Author::System, MessageKind::CodeChanged, body).with_change(Some(change)));
     }
-    for t in s.state.threads.iter_mut().filter(|t| threads.contains(&t.id)) {
+    for t in s.state.discussions.iter_mut().filter(|t| discussions.contains(&t.id)) {
         t.busy = false;
     }
     s.touch();

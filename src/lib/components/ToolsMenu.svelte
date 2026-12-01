@@ -62,8 +62,8 @@
         <button onclick={() => act(() => reviewWithAi({ kind: 'all' }))} title="Let the AI look for bugs and problems in the whole change; findings appear next to the code and in To do">AI review: everything</button>
       {/if}
       <hr />
-      <button disabled={app.snap!.planning} onclick={() => act(() => (app.replanOpen = true))} title="Split the change into steps again; accepted, later and pending lines and the conversations stay with their code">Re-plan steps… <span class="muted">keep marks and conversations</span></button>
-      <button onclick={() => act(startOver)}>Start over… <span class="muted">discard marks and conversations</span></button>
+      <button disabled={app.snap!.planning} onclick={() => act(() => (app.replanOpen = true))} title="Split the change into steps again; accepted, later and pending lines and the discussions stay with their code">Re-plan steps… <span class="muted">keep marks and discussions</span></button>
+      <button onclick={() => act(startOver)}>Start over… <span class="muted">discard marks and discussions</span></button>
       <hr />
       <button onclick={() => act(() => togglePalette(false))}>All commands… <kbd>{paletteKey}</kbd></button>
     </div>

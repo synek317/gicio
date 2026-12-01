@@ -63,7 +63,7 @@
     <hr />
     <button disabled={m.side !== 'new'} onclick={() => act(() => editLine(m.path, m.line))}>Edit here <kbd>e</kbd></button>
     {#if app.view?.kind === 'chunk' || app.view?.kind === 'file' || app.view?.kind === 'todo'}
-      <button onclick={() => act(ask)}>{app.aiOn ? 'New conversation…' : 'New note…'} <kbd>c</kbd></button>
+      <button onclick={() => act(ask)}>New discussion… <kbd>c</kbd></button>
       {#if app.aiOn}<button onclick={() => act(reviewHere)}>AI review {selected ? 'the selection' : 'this line'}</button>{/if}
     {/if}
     {#if !lsp && m.side === 'new' && lspHandles(m.path)}

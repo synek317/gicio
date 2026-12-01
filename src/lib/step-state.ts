@@ -1,8 +1,8 @@
 import type { ProgressState } from './progress';
-import type { Thread } from './types';
+import type { Discussion } from './types';
 
-/** A step whose lines are all decided is not done while one of its conversations is open. */
-export function withThreads(st: ProgressState, threads: Thread[]): ProgressState {
+/** A step whose lines are all decided is not done while one of its discussions is open. */
+export function withDiscussions(st: ProgressState, discussions: Discussion[]): ProgressState {
   if (st !== 'done' && st !== 'deferred') return st;
-  return threads.some((t) => t.status === 'open') ? 'started' : st;
+  return discussions.some((t) => t.status === 'open') ? 'started' : st;
 }

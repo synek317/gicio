@@ -7,7 +7,7 @@
   import RefsView from './RefsView.svelte';
   import Sidebar from './Sidebar.svelte';
   import StatusBar from './StatusBar.svelte';
-  import ThreadsPanel from './ThreadsPanel.svelte';
+  import DiscussionsPanel from './DiscussionsPanel.svelte';
   import TopBar from './TopBar.svelte';
   import { find } from '../find.svelte';
   import { panelColumn, panelVisible, trackWindowWidth } from '../panels.svelte';
@@ -65,7 +65,7 @@
     {/if}
   </main>
   {#if find.open}<FindBar />{/if}
-  <ThreadsPanel />
+  <DiscussionsPanel />
   {#if panelVisible('right')}<PanelResizer side="right" />{/if}
   <StatusBar />
 </div>

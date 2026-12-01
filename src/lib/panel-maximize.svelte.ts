@@ -1,6 +1,6 @@
 import { panelVisible } from './panels.svelte';
 
-/** A panel blown up to the whole window: the diff (`main`) or the conversations (`right`). */
+/** A panel blown up to the whole window: the diff (`main`) or the discussions (`right`). */
 export type MaximizablePanel = 'main' | 'right';
 
 export const maximize = $state<{ panel: MaximizablePanel | null }>({ panel: null });
@@ -10,7 +10,7 @@ let lastPanel: MaximizablePanel = 'main';
 
 function panelOf(target: EventTarget | null): MaximizablePanel | null {
   const el = target instanceof Element ? target : null;
-  if (el?.closest('.threads')) return 'right';
+  if (el?.closest('.discussions-panel')) return 'right';
   if (el?.closest('.main')) return 'main';
   return null;
 }

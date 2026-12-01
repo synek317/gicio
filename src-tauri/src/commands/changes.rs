@@ -15,7 +15,7 @@ pub async fn change_diff(app: AppHandle, id: ChangeId) -> Result<Vec<FileDiff>, 
 /// A note about the reviewer's decision in the conversation the change came from.
 fn note(s: &mut Session, id: &ChangeId, body: String) {
     let msg = Message::new(Author::System, MessageKind::Text, body);
-    match s.state.changes.iter().find(|c| &c.id == id).and_then(|c| c.thread.clone()) {
+    match s.state.changes.iter().find(|c| &c.id == id).and_then(|c| c.discussion.clone()) {
         Some(t) => {
             let _ = s.push_message(&t, msg);
         }

@@ -12,7 +12,7 @@ export function showCode(ref: CodeRef) {
   else editFile(ref.path, ref.line);
 }
 
-/** A new conversation about a requirement: on the code it points at, else about the whole change. */
+/** A new discussion about a requirement: on the code it points at, else about the whole change. */
 export function discussRequirement(r: Requirement) {
   const at = r.evidence.find((e) => app.files.has(e.path));
   app.composer = {

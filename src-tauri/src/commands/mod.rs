@@ -16,6 +16,6 @@ pub mod review;
 pub mod search;
 pub mod session;
 pub mod stored;
-pub mod threads;
+pub mod discussions;
 pub mod tools;
 pub mod settings;

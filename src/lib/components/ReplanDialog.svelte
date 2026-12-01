@@ -5,7 +5,7 @@
   import type { FileSplit, StepCount } from '../types';
   import StepsPicker from './StepsPicker.svelte';
 
-  /** Splits the review into steps again, in the middle of it: marks belong to lines and conversations
+  /** Splits the review into steps again, in the middle of it: marks belong to lines and discussions
    *  to code, so both stay; only the steps around them change. */
   let { close }: { close: () => void } = $props();
   const snap = app.snap!;
@@ -28,14 +28,14 @@
 <div class="modal-bg" onclick={close}>
   <div class="modal replan-dialog" onclick={(e) => e.stopPropagation()}>
     <h2>Re-plan steps</h2>
-    <p class="muted small">Splits the change into steps again. Your marks (accepted, later, pending) stay on their lines, and conversations move with their code to the step that holds it now. Code is not touched.</p>
+    <p class="muted small">Splits the change into steps again. Your marks (accepted, later, pending) stay on their lines, and discussions move with their code to the step that holds it now. Code is not touched.</p>
     <div class="form-rows">
       <div class="form-row">
         <span class="form-key">Steps</span>
         <div class="form-val">
           <StepsPicker bind:order bind:steps bind:split noAi={!app.aiOn} />
           {#if order === 'ai'}
-            <label class="toggle"><input type="checkbox" bind:checked={onlyNotStarted} /> Only steps I have not started <span class="muted small">(no marks, no conversations)</span></label>
+            <label class="toggle"><input type="checkbox" bind:checked={onlyNotStarted} /> Only steps I have not started <span class="muted small">(no marks, no discussions)</span></label>
           {/if}
         </div>
       </div>

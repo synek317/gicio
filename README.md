@@ -34,7 +34,7 @@ and the queue adjusts to its edits. You can also review without any AI at all.
 - **GitHub Copilot CLI** (`copilot`)
 - **anything else** you can run as a command that reads a prompt on stdin and prints the answer, such
   as a local model through `ollama run …`
-- **no AI**: you review on your own, file by file, with notes instead of conversations
+- **no AI**: you review on your own, file by file, with your own comments instead of AI discussions
 
 So far I have tested it properly only with Claude Code.
 
@@ -42,7 +42,7 @@ So far I have tested it properly only with Claude Code.
 
 Gicio (roughly "GHEE-cho") is a playful, affectionate way to say "all good" in Polish. It comes from git, which in everyday Polish today means "good" or "OK". A change that passes review is gicio - and the name gives a nod to Git, too.
 
-![Reviewing a step planned by the AI, with an AI note and a conversation in which the AI found a bug and fixed it](docs/screenshots/review.png)
+![Reviewing a step planned by the AI, with an AI note and a discussion in which the AI found a bug and fixed it](docs/screenshots/review.png)
 
 ## See it in action
 
@@ -104,11 +104,12 @@ Everything still open lands in To do, and the AI can take care of it:
    changes are found without the AI and go to one **Mechanical changes** step.
 3. You go through the steps. Every changed line is **pending**, **accepted** or **put off for later**.
    Marks follow the code when the diff moves. Finished steps stay in the list, struck through and
-   stamped "Done"; a step with an open conversation is not done yet.
-4. Select lines, press `c` (or click the box next to them) and type your question: `↵` starts a
-   conversation (the AI answers now), `⌘↵` leaves a comment the AI does not answer yet.
+   stamped "Done"; a step with an open discussion is not done yet.
+4. Select lines, press `c` (or click the box next to them) and type your question: **Start
+   discussion** (the AI answers now) or **Leave comment** (the AI does not answer yet). `↵` does the
+   one on the send button, `⌘↵` the other; the arrow on the button picks which one `↵` does.
    Everything still waiting for a decision waits in the last step, **To do**: lines left for later,
-   conversations not resolved yet, AI changes to keep or undo, findings, and what the description still needs. The AI
+   discussions not resolved yet, AI changes to keep or undo, findings, and what the description still needs. The AI
    can take all of it in one go. `Space` always goes to the next thing: a step with pending lines, then
    each item in To do.
 5. When the AI edits code, gicio re-reads the working tree. Changed hunks stay in their step, and new
@@ -143,18 +144,18 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
   for other languages). A file with a single hunk shows no hunk header of its own.
 - Per-line marks: click the gutter dot to toggle a line. Point at a block of changed lines and a
   "✓ block · N lines" button shows on it, to accept the whole block (and "↺ block" to take it back). Drag in the gutter to select a range, then accept it, put it off
-  for later, reset it or start a conversation about it (keyboard, or the ✓ ⏸ • buttons and the box next to the
+  for later, reset it or start a discussion about it (keyboard, or the ✓ ⏸ • buttons and the box next to the
   selection).
 - Accept whole code items at once: a "✓ fn new", "✓ struct Store", "✓ impl …", "✓ use ×4",
   "✓ thread_local!" (in C#: "✓ class Order", "✓ method GetAsync", "✓ property Name", "✓ using ×3")
   button shows on each changed item's first line while the pointer is on it (also in the right-click
   menu), and hunks inside a function offer to accept the enclosing one.
 - **To do**, the last step: everything still waiting for a decision, in one list with a filter by
-  kind: AI changes to keep or undo, conversations not resolved yet, findings (AI reviews, clippy,
+  kind: AI changes to keep or undo, discussions not resolved yet, findings (AI reviews, clippy,
   dotnet build, your test and lint commands, changes beyond the description) and requirements the change does not meet yet.
   **Let the AI handle them** fixes, answers and implements all of it as AI jobs; below the list are
-  the lines you put off. **+ Add new** writes a new item (a conversation about the whole change) in
-  the box of the conversations panel. The review counts as finished only when To do is empty.
+  the lines you put off. **+ Add new** writes a new item (a discussion about the whole change) in
+  the box of the discussions panel. The review counts as finished only when To do is empty.
 - File tree with per-file and per-folder progress. Files of the current step are marked, files currently
   on screen are highlighted, and the file under your pointer is highlighted more subtly. The selected
   step also lists its files right under it in the step list.
@@ -163,7 +164,7 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
   ("↺ Unaccept" on a hunk or file, and in the step's menu in the step list). Jump between files with `f` /
   `Shift+F`, between hunks with `j` / `k`. `Space` goes to the next thing to review: the next step
   with pending lines; when there is none, To do, and then each of its items in turn (the code of a
-  finding or conversation, the AI change, the requirement); when nothing is left, Finish.
+  finding or discussion, the AI change, the requirement); when nothing is left, Finish.
 - Click a step's progress circle in the step list for what can be done with the whole step:
   **Accept step** (`Shift+A`), which accepts everything left in it and moves on to the next one,
   **Later**, **Back to pending** and **Unaccept step**.
@@ -178,7 +179,7 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
   build and dotnet format (for the languages the change touches), your own commands (tests, linters),
   an AI review of the step on screen,
   the current file or everything, **Start over**, and the command palette.
-- **⌃⇧X** (Ctrl+Shift+X) blows the focused panel, the diff or the conversations, up to the whole
+- **⌃⇧X** (Ctrl+Shift+X) blows the focused panel, the diff or the discussions, up to the whole
   window; press it again to bring the rest back.
 - **Command palette** (⌘K or ⌘⇧P; Ctrl on Windows and Linux): every action in one searchable list,
   with its shortcut: the review as a whole (**Start over**, which discards the review's progress and
@@ -205,32 +206,38 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
   as markdown.
 
 **Talking to the AI**
-- The **Conversations** panel shows one conversation at a time, picked in a strip of small tabs along
-  its edge. Every conversation has a number, **#1**, **#2**…, in the order they were started; the same
+- The **Discussions** panel shows one discussion at a time, picked in a strip of small tabs along
+  its edge. Every discussion has a number, **#1**, **#2**…, in the order they were started; the same
   number marks its lines in the gutter, and hovering a tab says what it is about. The strip holds
   **Δ**, the **whole change** (`t`), with a one-click **summary** of the change (what it does, how,
-  risks, and where to look closely) and the conversation about the change as a whole; the **open**
-  conversations; **+** for a new one; and, folded at the bottom, the **closed** (resolved) ones.
+  risks, and where to look closely) and the discussion about the change as a whole; the **open**
+  discussions; **+** for a new one; and, folded at the bottom, the **closed** (resolved) ones.
 - The panel has one box to write in, at its bottom, and it writes to what the panel shows: a reply in
-  the picked conversation (in a resolved one, the reply reopens it), or a new conversation about the
+  the picked discussion (in a resolved one, the reply reopens it), or a new discussion about the
   focused hunk, the step on screen or the whole change. Selected lines have their own box, next to
   them. `Esc` goes from a reply to a new one.
-  - `↵` (**Start discussion**, or **Send** in a reply): the AI answers now. `⇧↵` starts a new line.
-  - `⌘↵` / `Ctrl+↵` (**Leave comment**): the same, but the AI does not answer now. **Let the AI
-    handle them** in To do answers all such comments as one task (like submitting a GitHub review),
-    or you resolve them yourself.
-  Every conversation not resolved is in To do. Without an AI there is one action, **Leave comment**
-  (`↵`).
-- With **AI may edit code** on, the AI fixes what you ask for, or a real bug it finds while
-  answering; off, it only answers.
-- Conversations, findings and AI notes follow their code when it moves; when it is changed or removed
+  Under the box, in one line: the **✎ AI edits** switch and the send button.
+  - **Start discussion** (**Reply** in a discussion): the AI answers now.
+  - **Leave comment**: the same, but the AI does not answer now. **Let the AI handle them** in To do
+    answers all such comments as one task (like submitting a GitHub review), or you resolve them
+    yourself.
+  The send button does the one picked last under its arrow, and so does `↵`; `⌘↵` / `Ctrl+↵` does the
+  other one. `⇧↵` starts a new line. Every discussion not resolved is in To do. Without an AI there
+  is one action, **Leave comment** (`↵`).
+- With **✎ AI edits** on, the AI fixes what you ask for, or a real bug it finds while answering; off,
+  it only answers.
+- Reviewing a pull or merge request, each message has **Post to PR** / **Post to MR**. With
+  *post each comment you leave to it right away* on in Settings (off by default), **Leave comment** posts
+  the comment there at once; when that fails (no network, `gh` / `glab` signed out, the request
+  closed, the lines changed here), the comment stays in gicio with **Retry** and its own Post button.
+- Discussions, findings and AI notes follow their code when it moves; when it is changed or removed
   they are marked *outdated* and disappear from the code.
 - **AI changes** on their own: every AI job that edits code (and `cargo fmt` / `clippy --fix` /
   `dotnet format`) is recorded as a snapshot of the working tree before and after it. "Show changes"
   under its note, or its entry in To do, shows only what that job changed.
   **Accept** keeps it and counts the lines it wrote as reviewed; **Reject** puts its files back as they
   were before it (files you edited again since are left alone).
-- Live **AI activity** in the status bar and under each conversation: what the AI is doing (files
+- Live **AI activity** in the status bar and under each discussion: what the AI is doing (files
   read, edits, commands), with **Stop**.
 - Backends: Claude Code (`claude -p`), OpenAI Codex (`codex exec`), GitHub Copilot CLI (`copilot -p`),
   a custom command that reads the prompt on stdin, or **No AI**. The CLI, the model and the reasoning
@@ -246,7 +253,7 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
 
 **Without AI**
 - Pick **No AI** as the AI and you review on your own: steps go file by file, per directory or per
-  library; conversations become **notes**, listed in To do until resolved. On the start screen what
+  library; discussions hold your own **comments**, listed in To do until resolved. On the start screen what
   needs an AI (the description, the first AI review) stays in place, clearly switched off. Planning, the description check, AI reviews and fixes are
   off; everything else (marks, To do, clippy and dotnet build findings, code navigation, staging and
   committing) works as usual. An AI can be turned on later in Review settings.
@@ -301,7 +308,7 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
   language the AI writes in (your system's language by default); your own instructions for the AI;
   preferences (auto-advance after "Accept step", what to do with lines that have
   nothing to review, what happens to accepted lines after a rename, AI notes expanded, asking before
-  "Start over", offering to install a missing language server, background clippy / dotnet build,
+  "Start over", offering to install a missing language server, posting comments to a pull or merge request right away, background clippy / dotnet build,
   hover delay…), your own commands (tests, linters) and the theme: Light, Dark, One Light, Gruvbox Light, Solarized, Catppuccin, Dracula,
   Nord, Monokai, Gruvbox Dark, One Dark, Tokyo Night or Matrix, or following the system's light or
   dark mode.
@@ -369,7 +376,7 @@ The command palette.
 
 ![Command palette](docs/screenshots/palette.png)
 
-Reviewing without AI: file by file, with your own notes.
+Reviewing without AI: file by file, with your own comments.
 
 ![Reviewing without AI](docs/screenshots/no-ai.png)
 

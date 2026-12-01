@@ -1,16 +1,16 @@
-import { go, goNextPendingStep, moveFocus, nextPendingChunk, revealLine, revealThread } from './actions';
+import { go, goNextPendingStep, moveFocus, nextPendingChunk, revealLine, revealDiscussion } from './actions';
 import { showCode } from './intent-actions';
 import { app } from './state.svelte';
 import { todoTitle, type TodoItem } from './todo';
 
-/** Shows where a To do item is: its code, the AI change, or the conversation. */
+/** Shows where a To do item is: its code, the AI change, or the discussion. */
 export function revealTodo(i: TodoItem) {
   app.todoFocus = i.id;
   switch (i.kind) {
     case 'change':
       return go({ kind: 'change', id: i.change.id });
-    case 'thread':
-      return revealThread(i.thread);
+    case 'discussion':
+      return revealDiscussion(i.discussion);
     case 'finding':
       return revealLine(i.finding.path, i.finding.side, i.finding.line);
     case 'requirement': {

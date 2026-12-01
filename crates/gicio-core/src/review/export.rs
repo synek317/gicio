@@ -1,4 +1,4 @@
-use super::{Author, FindingStatus, MarkStatus, RequirementStatus, Session, ThreadStatus, Verdict};
+use super::{Author, DiscussionStatus, FindingStatus, MarkStatus, RequirementStatus, Session, Verdict};
 use crate::diff::Side;
 
 /// The task and how far the change meets it.
@@ -49,17 +49,17 @@ pub fn export_markdown(s: &Session) -> String {
         out.push_str(&format!("\n## Summary\n\n{}\n", sum.body));
     }
     out.push_str(&task_section(s));
-    let threads: Vec<_> = st.threads.iter().filter(|t| !t.messages.is_empty()).collect();
-    if !threads.is_empty() {
+    let discussions: Vec<_> = st.discussions.iter().filter(|t| !t.messages.is_empty()).collect();
+    if !discussions.is_empty() {
         out.push_str("\n## Discussions\n");
-        for t in threads {
+        for t in discussions {
             let place = match &t.anchor {
                 Some(a) => format!("`{}` {}{}{}", a.path, if a.side == Side::Old { "−" } else { "+" }, a.start, if a.end > a.start { format!("–{}", a.end) } else { String::new() }),
                 None => t.chunk.as_ref().and_then(|c| s.chunk(c)).map(|c| format!("step “{}”", c.title)).unwrap_or_else(|| "general".into()),
             };
             let status = match t.status {
-                ThreadStatus::Open => "open",
-                ThreadStatus::Resolved => "resolved",
+                DiscussionStatus::Open => "open",
+                DiscussionStatus::Resolved => "resolved",
             };
             out.push_str(&format!("\n### {place} ({status})\n"));
             if let Some(a) = &t.anchor

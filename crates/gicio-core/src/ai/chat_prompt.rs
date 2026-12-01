@@ -40,7 +40,7 @@ pub(super) fn reply_rule(allow_edits: bool) -> &'static str {
         "\nReply to the reviewer's latest message. If they ask for a change, edit files in the working tree (focused, \
          nothing unrelated; never commit or change git state) and end with one line saying what you changed.\n"
     } else {
-        "\nReply to the reviewer's latest message. You CANNOT modify files in this conversation (editing is turned off). If the reviewer asks for a change, do not say you will do it: say in one sentence that editing is off here and they can tick \"AI may edit code\"; you may describe the change briefly.\n"
+        "\nReply to the reviewer's latest message. You CANNOT modify files in this discussion (editing is turned off). If the reviewer asks for a change, do not say you will do it: say in one sentence that editing is off here and they can turn on \"AI edits\" (✎) under the box; you may describe the change briefly.\n"
     }
 }
 

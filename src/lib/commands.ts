@@ -10,7 +10,8 @@ import { currentFilePath } from './current-file';
 import { offeredCommands, runProjectCommand } from './project-commands';
 import { touchesCSharp, touchesRust } from './project-tools';
 import { settings } from './app-settings.svelte';
-import { syncComments, requestKind } from './pull-request-comments';
+import { syncComments } from './pull-request-comments';
+import { requestKind } from './request-kind';
 import { exportReview, reviewWithAi, runTool } from './review-actions';
 import { app } from './state.svelte';
 import type { ThemeChoice } from './themes/catalog';
@@ -44,7 +45,7 @@ export function commands(keybindings: Record<string, readonly string[]>): Comman
     { id: 'finish', group: 'Review', label: 'Finish: stage, commit or amend what is accepted…', run: () => (app.showFinish = true) },
     app.aiOn && { id: 'description', group: 'Review', label: 'Description: what the change should do, and the check against it…', run: () => (app.descriptionOpen = true) },
     { id: 'reviewSettings', group: 'Review', label: 'Review settings… (base, staging, steps, AI)', run: () => (app.reviewSettingsOpen = true) },
-    !s.planning && { id: 'replanSteps', group: 'Review', label: 'Re-plan steps… (marks and conversations stay with their code)', run: () => (app.replanOpen = true) },
+    !s.planning && { id: 'replanSteps', group: 'Review', label: 'Re-plan steps… (marks and discussions stay with their code)', run: () => (app.replanOpen = true) },
     app.aiOn && s.plannedByAi && !s.planning && { id: 'replan', group: 'Review', label: 'Re-plan remaining steps', run: () => plan(true, s.stepCount) },
     { id: 'activityLog', group: 'Review', label: 'Activity log: what runs in the background (AI, gh/glab, git…)', run: () => activityLog.toggle() },
     { id: 'sessions', group: 'Review', label: 'Sessions: kept reviews and clones, disk usage, cleaning up…', run: () => storedSessions.show(app.snap ? { repo: app.snap.repo, url: app.snap.pullRequest?.url ?? null } : null) },

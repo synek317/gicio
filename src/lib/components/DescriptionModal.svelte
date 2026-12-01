@@ -4,7 +4,7 @@
   import TaskPanel from './TaskPanel.svelte';
 
   /** The description of the change and the AI's check against it, over the review. Going somewhere
-   *  from it (To do, the code, a conversation) closes it. */
+   *  from it (To do, the code, a discussion) closes it. */
   const close = () => (app.descriptionOpen = false);
   const opened = untrack(() => ({ view: app.view, composer: app.composer }));
   $effect(() => {

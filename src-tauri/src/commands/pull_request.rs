@@ -3,7 +3,7 @@ use crate::jobs::{run_ai_job, JobKind};
 use crate::publish::{err, publish};
 use gicio_core::ai::{self, AccessMode};
 use crate::state::AppState;
-use gicio_core::domain::{CommitId, GitRef, RepoRoot, ThreadId};
+use gicio_core::domain::{CommitId, DiscussionId, GitRef, RepoRoot};
 use gicio_core::pull_request::{self, comments, hand_back, GicioHome, LegacyDirs, PreparedPullRequest, PullRequestDirs, PullRequestUrl};
 use gicio_core::review::Snapshot;
 use serde::Serialize;
@@ -60,15 +60,15 @@ pub async fn sync_pull_request_comments(app: AppHandle, state: State<'_, AppStat
     Ok(CommentsSynced { added, snapshot: publish(&app, &s) })
 }
 
-/// Posts message `message` of `thread` to the request: as a reply when the thread is a discussion
+/// Posts message `message` of `discussion` to the request: as a reply when the discussion is a discussion
 /// there, else as a new comment on its lines (or on the whole request).
 #[tauri::command]
-pub async fn post_to_pull_request(app: AppHandle, state: State<'_, AppState>, thread: ThreadId, message: usize) -> Result<Snapshot, CommandError> {
+pub async fn post_to_pull_request(app: AppHandle, state: State<'_, AppState>, discussion: DiscussionId, message: usize) -> Result<Snapshot, CommandError> {
     let (pr, repo) = under_review(&state)?;
-    let (target, body) = state.session()?.comment_target(&thread, message).map_err(err)?;
+    let (target, body) = state.session()?.comment_target(&discussion, message).map_err(err)?;
     let posted = tauri::async_runtime::spawn_blocking(move || comments::post(&pr, &target, &body, &head(&repo)?)).await.map_err(err)?.map_err(err)?;
     let mut s = state.session()?;
-    s.mark_posted(&thread, message, posted).map_err(err)?;
+    s.mark_posted(&discussion, message, posted).map_err(err)?;
     Ok(publish(&app, &s))
 }
 

@@ -1,8 +1,8 @@
 use super::{library_kind_on_disk, FileSplit, compare, line_signature, similarity, fallback_plan, reconcile, Chunk, ChunkOrigin, Coverage, FollowUp, HunkRef, LineKey, Mark, MarkStatus, PlannedChunk, ReviewState, Snapshot};
-use super::{Anchor, Message, Thread, ThreadStatus};
+use super::{Anchor, Discussion, DiscussionStatus, Message};
 use crate::ai::AiBackend;
 use crate::diff::{load_diff, FileDiff, Hunk, Side};
-use crate::domain::{ChunkId, FilePath, GitRef, HunkId, ThreadId};
+use crate::domain::{ChunkId, DiscussionId, FilePath, GitRef, HunkId};
 use crate::stage::StageMode;
 use crate::store::{ReviewFile, StoreKey};
 use crate::{git, store};
@@ -90,7 +90,7 @@ impl Session {
         state.base_ref = base;
         state.base_commit = commit;
         state.stage_mode = stage_mode;
-        state.threads.iter_mut().for_each(|t| t.busy = false);
+        state.discussions.iter_mut().for_each(|t| t.busy = false);
         let mut session = Session { state, files: Vec::new(), planning: false, chat_busy: false, summary_busy: false, checking_intent: false, intent_error: None, notice, version: 0, undo: Vec::new(), store_path };
         if resumed {
             session.install_files(files, None);
@@ -144,7 +144,7 @@ impl Session {
             files: self.files.clone(),
             chunks: self.state.chunks.clone(),
             marks: self.state.marks.clone().into(),
-            threads: self.state.threads.clone(),
+            discussions: self.state.discussions.clone(),
             chat: self.state.chat.clone(),
             findings: self.state.findings.clone(),
             changes: self.state.changes.clone(),
@@ -224,20 +224,20 @@ impl Session {
     }
 
     /// Re-reads the working tree. `follow_up` decides where brand-new hunks land.
-    pub fn refresh(&mut self, follow_up: Option<(Option<ChunkId>, String, Option<ThreadId>)>) -> Result<RefreshReport> {
+    pub fn refresh(&mut self, follow_up: Option<(Option<ChunkId>, String, Option<DiscussionId>)>) -> Result<RefreshReport> {
         let files = load_diff(&self.state.repo, &self.state.base_commit, self.state.diff_options)?;
         self.install_diff(files, follow_up)
     }
 
     /// Puts a freshly read diff in place of the current one, and stages and saves what that changes.
-    pub(super) fn install_diff(&mut self, files: Vec<FileDiff>, follow_up: Option<(Option<ChunkId>, String, Option<ThreadId>)>) -> Result<RefreshReport> {
+    pub(super) fn install_diff(&mut self, files: Vec<FileDiff>, follow_up: Option<(Option<ChunkId>, String, Option<DiscussionId>)>) -> Result<RefreshReport> {
         if self.state.stage_mode == StageMode::Index {
             // A file that is back to its base version must not stay staged.
             for gone in self.files.iter().filter(|f| !files.iter().any(|n| n.path == f.path)) {
                 git::reset_path(&self.state.repo, &gone.path)?;
             }
         }
-        let follow_up = follow_up.map(|(after, title, thread)| FollowUp { id: self.state.next_chunk_id(), after, title, thread });
+        let follow_up = follow_up.map(|(after, title, discussion)| FollowUp { id: self.state.next_chunk_id(), after, title, discussion });
         let report = self.install_files(files, follow_up);
         self.sync_index(None)?;
         self.save()?;
@@ -301,7 +301,7 @@ impl Session {
     /// Splits the queue for re-planning: chunks with any progress or discussion are kept,
     /// the rest is returned as hunks to plan again.
     pub fn replan_split(&self) -> (Vec<Chunk>, Vec<HunkId>) {
-        let discussed: HashSet<&ChunkId> = self.state.threads.iter().filter_map(|t| t.chunk.as_ref()).collect();
+        let discussed: HashSet<&ChunkId> = self.state.discussions.iter().filter_map(|t| t.chunk.as_ref()).collect();
         let mut keep = Vec::new();
         let mut pending = Vec::new();
         for chunk in &self.state.chunks {
@@ -497,30 +497,30 @@ impl Session {
         true
     }
 
-    pub fn create_thread(&mut self, chunk: Option<ChunkId>, anchor: Option<Anchor>, allow_edits: bool) -> ThreadId {
-        let id = self.state.next_thread_id();
-        self.state.threads.push(Thread { id: id.clone(), chunk, anchor, status: ThreadStatus::Open, allow_edits, messages: Vec::new(), busy: false, remote: None, ai: None });
+    pub fn create_discussion(&mut self, chunk: Option<ChunkId>, anchor: Option<Anchor>, allow_edits: bool) -> DiscussionId {
+        let id = self.state.next_discussion_id();
+        self.state.discussions.push(Discussion { id: id.clone(), chunk, anchor, status: DiscussionStatus::Open, allow_edits, messages: Vec::new(), busy: false, remote: None, ai: None });
         self.touch();
         id
     }
 
-    pub fn thread_mut(&mut self, id: &ThreadId) -> Result<&mut Thread> {
+    pub fn discussion_mut(&mut self, id: &DiscussionId) -> Result<&mut Discussion> {
         self.version += 1;
-        self.state.threads.iter_mut().find(|t| &t.id == id).context("no such thread")
+        self.state.discussions.iter_mut().find(|t| &t.id == id).context("no such discussion")
     }
 
-    pub fn thread(&self, id: &ThreadId) -> Result<&Thread> {
-        self.state.threads.iter().find(|t| &t.id == id).context("no such thread")
+    pub fn discussion(&self, id: &DiscussionId) -> Result<&Discussion> {
+        self.state.discussions.iter().find(|t| &t.id == id).context("no such discussion")
     }
 
-    pub fn push_message(&mut self, id: &ThreadId, msg: Message) -> Result<()> {
-        self.thread_mut(id)?.messages.push(msg);
+    pub fn push_message(&mut self, id: &DiscussionId, msg: Message) -> Result<()> {
+        self.discussion_mut(id)?.messages.push(msg);
         Ok(())
     }
 
-    pub fn ensure_not_busy(&self, id: &ThreadId) -> Result<()> {
-        if self.thread(id)?.busy {
-            bail!("AI is still working on this thread");
+    pub fn ensure_not_busy(&self, id: &DiscussionId) -> Result<()> {
+        if self.discussion(id)?.busy {
+            bail!("AI is still working on this discussion");
         }
         Ok(())
     }

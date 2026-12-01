@@ -1,6 +1,6 @@
 use super::{Chunk, ChunkOrigin, HunkRef};
 use crate::diff::{FileDiff, Hunk};
-use crate::domain::{ChunkId, HunkId, ThreadId};
+use crate::domain::{ChunkId, DiscussionId, HunkId};
 use std::collections::{HashMap, HashSet};
 
 /// Where to put hunks that appeared because of a discussion.
@@ -9,7 +9,7 @@ pub struct FollowUp {
     /// The step the new changes follow; `None` puts them at the end of the queue.
     pub after: Option<ChunkId>,
     pub title: String,
-    pub thread: Option<ThreadId>,
+    pub discussion: Option<DiscussionId>,
 }
 
 /// Brings chunk assignments in line with a freshly computed diff and returns ids of hunks
@@ -39,8 +39,8 @@ pub fn reconcile(chunks: &mut Vec<Chunk>, files: &[FileDiff], follow_up: Option<
     }
 
     if !leftovers.is_empty() {
-        let (id, after, title, thread) = match follow_up {
-            Some(f) => (f.id, f.after, f.title, f.thread),
+        let (id, after, title, discussion) = match follow_up {
+            Some(f) => (f.id, f.after, f.title, f.discussion),
             None => (ChunkId::from_raw(format!("c-new-{}", leftovers[0].id)), None, "New changes".to_string(), None),
         };
         let after = after.and_then(|a| chunks.iter().position(|c| c.id == a));
@@ -48,7 +48,7 @@ pub fn reconcile(chunks: &mut Vec<Chunk>, files: &[FileDiff], follow_up: Option<
         // A follow-up of a step stays inside that step's feature.
         let group = after.and_then(|p| chunks[p].group.clone());
         let summary = "Changes that appeared after the review started.".to_string();
-        chunks.insert(at, Chunk { id, title, summary, hunks: leftovers, origin: ChunkOrigin::FollowUp { thread }, notes: Vec::new(), group });
+        chunks.insert(at, Chunk { id, title, summary, hunks: leftovers, origin: ChunkOrigin::FollowUp { discussion }, notes: Vec::new(), group });
     }
 
     let order: HashMap<&HunkId, usize> = hunks.iter().enumerate().map(|(i, h)| (&h.id, i)).collect();
@@ -80,7 +80,7 @@ mod tests {
     }
 
     fn follow_up(after: Option<&str>) -> FollowUp {
-        FollowUp { id: ChunkId::from_raw("new"), after: after.map(ChunkId::from_raw), title: "Follow-up".into(), thread: None }
+        FollowUp { id: ChunkId::from_raw("new"), after: after.map(ChunkId::from_raw), title: "Follow-up".into(), discussion: None }
     }
 
     #[test]

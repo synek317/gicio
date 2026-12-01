@@ -1,5 +1,5 @@
 use crate::diff::{DiffLine, Hunk, Side};
-use crate::domain::{ChunkId, FilePath, HunkId, ThreadId};
+use crate::domain::{ChunkId, DiscussionId, FilePath, HunkId};
 use anyhow::{bail, Result};
 use serde::{Deserialize, Serialize};
 
@@ -95,7 +95,11 @@ pub struct Note {
 pub enum ChunkOrigin {
     Fallback,
     Ai,
-    FollowUp { thread: Option<ThreadId> },
+    /// Changes made while answering `discussion` (saved as `thread` before they were called discussions).
+    FollowUp {
+        #[serde(alias = "thread")]
+        discussion: Option<DiscussionId>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -128,4 +132,15 @@ pub struct PlannedChunk {
     pub items: Vec<PlannedItem>,
     pub notes: Vec<Note>,
     pub group: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_follow_up_saved_with_its_thread_loads_with_its_discussion() {
+        let o: ChunkOrigin = serde_json::from_str(r#"{"kind":"followUp","thread":"t3"}"#).unwrap();
+        assert!(matches!(o, ChunkOrigin::FollowUp { discussion: Some(d) } if d.as_str() == "t3"));
+    }
 }

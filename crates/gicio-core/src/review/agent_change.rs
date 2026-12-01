@@ -1,4 +1,4 @@
-use crate::domain::{ChangeId, FilePath, ThreadId, TreeId};
+use crate::domain::{ChangeId, DiscussionId, FilePath, TreeId};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -20,8 +20,9 @@ pub struct AgentChange {
     pub title: String,
     /// Who made it: the AI backend or the tool.
     pub by: String,
-    /// The conversation it answered, if any.
-    pub thread: Option<ThreadId>,
+    /// The discussion it answered, if any (saved as `thread` before they were called discussions).
+    #[serde(alias = "thread")]
+    pub discussion: Option<DiscussionId>,
     pub before: TreeId,
     pub after: TreeId,
     pub files: Vec<FilePath>,

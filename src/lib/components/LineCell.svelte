@@ -2,14 +2,14 @@
   import { definitionAtPointer, hoverCode, leaveCode } from '../lsp';
   import { texts } from '../texts.svelte';
   import { app } from '../state.svelte';
-  import { revealThread } from '../actions';
+  import { revealDiscussion } from '../actions';
   import { renderMarkdown } from '../markdown';
   import { settings } from '../app-settings.svelte';
   import { openMenu } from '../menu';
   import type { Cell } from '../rows';
   import CodeText from './CodeText.svelte';
   import Gutter from './Gutter.svelte';
-  import ThreadBadge from './ThreadBadge.svelte';
+  import DiscussionBadge from './DiscussionBadge.svelte';
   import FindingCard from './FindingCard.svelte';
   import { itemStarts } from '../item-keys';
   import { itemLabel } from '../items';
@@ -22,7 +22,7 @@
 
   const status = $derived(cell?.key ? app.marks.get(cell.key) : undefined);
   const selected = $derived(!!cell?.key && app.selSet.has(cell.key));
-  const threads = $derived(cell ? (app.threadLines.get(`${path}|${cell.side}|${cell.no}`) ?? []) : []);
+  const discussions = $derived(cell ? (app.discussionLines.get(`${path}|${cell.side}|${cell.no}`) ?? []) : []);
   const notes = $derived(cell ? (app.noteLines.get(`${path}|${cell.side}|${cell.no}`) ?? []) : []);
   let showNotes = $state(settings.value.prefs.notesExpanded);
   /** Items (fn, struct, use group…) starting on this line, with their unaccepted changed lines. */
@@ -85,12 +85,12 @@
         <button class="finding-dot sev-{findingsHere[0].severity}" class:on={showNotes} title={findingsHere.map((f) => f.title).join('\n')} onclick={() => (showNotes = !showNotes)}>!</button>
       {:else if notes.length}
         <button class="note-dot" class:on={showNotes} title={notes.map((n) => n.text).join('\n\n')} onclick={() => (showNotes = !showNotes)}>?</button>
-      {:else if threads.length}
-        {@const first = threads.find((t) => t.anchor?.start === cell.no) ?? null}
+      {:else if discussions.length}
+        {@const first = discussions.find((t) => t.anchor?.start === cell.no) ?? null}
         {#if first}
-          <button class="thread-mark" class:sel={app.activeThread === first.id} title="Conversation #{app.threadNo.get(first.id)}{threads.length > 1 ? ` and ${threads.length - 1} more here` : ''}" onclick={() => revealThread(first)}><ThreadBadge thread={first} size="xs" selected={app.activeThread === first.id} /></button>
+          <button class="discussion-mark" class:sel={app.activeDiscussion === first.id} title="Discussion #{app.discussionNo.get(first.id)}{discussions.length > 1 ? ` and ${discussions.length - 1} more here` : ''}" onclick={() => revealDiscussion(first)}><DiscussionBadge discussion={first} size="xs" selected={app.activeDiscussion === first.id} /></button>
         {:else}
-          <button class="thread-span" class:sel={threads.some((t) => t.id === app.activeThread)} title="Conversation #{app.threadNo.get(threads[0].id)}" aria-label="Conversation #{app.threadNo.get(threads[0].id)}" onclick={() => revealThread(threads[0])}></button>
+          <button class="discussion-span" class:sel={discussions.some((t) => t.id === app.activeDiscussion)} title="Discussion #{app.discussionNo.get(discussions[0].id)}" aria-label="Discussion #{app.discussionNo.get(discussions[0].id)}" onclick={() => revealDiscussion(discussions[0])}></button>
         {/if}
       {/if}
     </span>

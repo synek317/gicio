@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { revealThread } from '../actions';
+  import { revealDiscussion } from '../actions';
   import { api } from '../api';
   import { effortApplies } from '../backend-form';
   import { retryOf } from '../retry';
@@ -24,9 +24,9 @@
   }
 
   function openJob(j: JobInfo) {
-    const t = app.snap?.threads.find((t) => t.id === j.thread);
+    const t = app.snap?.discussions.find((t) => t.id === j.discussion);
     if (t) {
-      revealThread(t);
+      revealDiscussion(t);
       show = false;
     } else open[j.id] = !open[j.id];
   }

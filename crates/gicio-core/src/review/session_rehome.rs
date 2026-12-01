@@ -1,18 +1,18 @@
 use super::rehome::Rehome;
 use super::{Chunk, Session};
-use crate::domain::ThreadId;
+use crate::domain::DiscussionId;
 use std::collections::HashMap;
 
 /// The step each conversation was in before planning started. A plan that streams in replaces the
 /// steps many times; following the code from where it was at first keeps a conversation about a whole
 /// step from drifting with each intermediate plan.
 #[derive(Debug, Default)]
-pub struct StepHomes(HashMap<ThreadId, Chunk>);
+pub struct StepHomes(HashMap<DiscussionId, Chunk>);
 
 impl StepHomes {
     /// Records the step of every conversation not recorded yet.
     fn remember(&mut self, s: &Session) {
-        for t in &s.state.threads {
+        for t in &s.state.discussions {
             if self.0.contains_key(&t.id) {
                 continue;
             }
@@ -30,7 +30,7 @@ impl Session {
         homes.remember(self);
         let last = self.state.last_chunk.as_ref().and_then(|c| self.chunk(c)).cloned();
         let rehome = Rehome::new(&self.files, &chunks);
-        for t in &mut self.state.threads {
+        for t in &mut self.state.discussions {
             if let Some(home) = homes.0.get(&t.id)
                 && let Some(step) = rehome.step(home, t.anchor.as_ref())
             {
@@ -82,10 +82,10 @@ mod tests {
         let (a, b) = (FilePath::new("src/a.rs").unwrap(), FilePath::new("src/b.rs").unwrap());
         let marked = LineKey { path: a.clone(), side: Side::New, line: 2 };
         s.set_marks(vec![marked.clone()], Some(MarkStatus::Deferred));
-        let about_step = s.create_thread(Some(step_of(&s, "src/a.rs")), None, false);
+        let about_step = s.create_discussion(Some(step_of(&s, "src/a.rs")), None, false);
         let anchor = Anchor { path: b.clone(), side: Side::New, start: 2, end: 2, excerpt: "fn b2() {}".into(), outdated: false };
-        let on_lines = s.create_thread(Some(step_of(&s, "src/a.rs")), Some(anchor), false);
-        let chunk = |s: &Session, t: &ThreadId| s.thread(t).unwrap().chunk.clone().unwrap();
+        let on_lines = s.create_discussion(Some(step_of(&s, "src/a.rs")), Some(anchor), false);
+        let chunk = |s: &Session, t: &DiscussionId| s.discussion(t).unwrap().chunk.clone().unwrap();
 
         let hunk = |p: &FilePath| s.file(p).unwrap().hunks[0].id.clone();
         let planned = |title: &str, p: &FilePath| PlannedChunk { title: title.into(), summary: String::new(), items: vec![PlannedItem { hunk: hunk(p), part: None }], notes: Vec::new(), group: None };

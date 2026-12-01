@@ -4,14 +4,14 @@ export type Side = 'old' | 'new';
 export type LineKind = 'context' | 'added' | 'removed';
 export type FileStatus = 'added' | 'modified' | 'deleted' | 'renamed';
 export type MarkStatus = 'accepted' | 'deferred';
-export type ThreadStatus = 'open' | 'resolved';
+export type DiscussionStatus = 'open' | 'resolved';
 
 export interface DiffLine { kind: LineKind; oldNo: number | null; newNo: number | null; text: string }
 export interface HunkPart { from: number; to: number }
 export interface Hunk { id: string; path: string; oldStart: number; oldLen: number; newStart: number; newLen: number; lines: DiffLine[]; /** set on UI-side slices of a hunk */ baseId?: string }
 export interface FileDiff { path: string; oldPath: string | null; status: FileStatus; binary: boolean; hunks: Hunk[] }
 export interface HunkRef { id: string; path: string; oldStart: number; oldLen: number; part: HunkPart | null }
-export type ChunkOrigin = { kind: 'fallback' } | { kind: 'ai' } | { kind: 'followUp'; thread: string | null };
+export type ChunkOrigin = { kind: 'fallback' } | { kind: 'ai' } | { kind: 'followUp'; discussion: string | null };
 export interface Note { path: string; side: Side; line: number; text: string; outdated?: boolean }
 /** `group`: the feature the step belongs to; consecutive steps of one feature are shown nested. */
 export interface Chunk { id: string; title: string; summary: string; hunks: HunkRef[]; origin: ChunkOrigin; notes: Note[]; group?: string | null }
@@ -25,10 +25,10 @@ export type Author = { kind: 'human' } | { kind: 'ai'; backend: string } | { kin
 export interface Message { author: Author; kind: 'text' | 'error' | 'codeChanged'; body: string; at: number; change?: string; remote?: number }
 export type ChangeStatus = 'pending' | 'accepted' | 'rejected';
 /** What one AI job (or tool) changed in the working tree, to look at and keep or undo. */
-export interface AgentChange { id: string; title: string; by: string; thread: string | null; files: string[]; status: ChangeStatus }
-/** Which discussion on the pull or merge request a thread is. */
+export interface AgentChange { id: string; title: string; by: string; discussion: string | null; files: string[]; status: ChangeStatus }
+/** Which discussion on the pull or merge request a discussion is. */
 export type RemoteThread = { kind: 'gitHubReview'; root: number } | { kind: 'gitHubConversation' } | { kind: 'gitLabDiscussion'; id: string };
-export interface Thread { id: string; chunk: string | null; anchor: Anchor | null; status: ThreadStatus; allowEdits: boolean; messages: Message[]; busy: boolean; remote?: RemoteThread }
+export interface Discussion { id: string; chunk: string | null; anchor: Anchor | null; status: DiscussionStatus; allowEdits: boolean; messages: Message[]; busy: boolean; remote?: RemoteThread }
 
 /** `none`: the review runs without AI. */
 export type BackendKind = 'claude' | 'codex' | 'copilot' | 'custom' | 'none';
@@ -39,7 +39,7 @@ export interface InstructionFile { path: string; kind: string; skill: [string, s
 export type JobKind = 'ask' | 'plan' | 'chat' | 'summary' | 'review' | 'aiReview' | 'intentCheck' | 'fix' | 'commit' | 'tool' | 'command';
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
 /** `error`: why a failed job failed, in full. */
-export interface JobInfo { id: string; kind: JobKind; status: JobStatus; title: string; thread: string | null; log: string[]; error?: CommandErrorPayload | null }
+export interface JobInfo { id: string; kind: JobKind; status: JobStatus; title: string; discussion: string | null; log: string[]; error?: CommandErrorPayload | null }
 /** `ask`: the AI answers now; `later`: left for the "resolve later" step; `note`: kept open, without AI. */
 /** `ask`: the AI answers now; `note`: a comment it does not answer now (it waits in To do). */
 export type SendMode = 'ask' | 'note';
@@ -83,7 +83,7 @@ export interface Snapshot {
   files: FileDiff[];
   chunks: Chunk[];
   marks: Mark[];
-  threads: Thread[];
+  discussions: Discussion[];
   chat: Message[];
   findings: Finding[];
   changes: AgentChange[];

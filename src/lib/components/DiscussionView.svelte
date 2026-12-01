@@ -1,32 +1,33 @@
 <script lang="ts">
-  import { revealThread, run } from '../actions';
+  import { revealDiscussion, run } from '../actions';
   import { api } from '../api';
-  import { postToRequest, requestKind } from '../pull-request-comments';
+  import { postToRequest } from '../pull-request-comments';
+  import { requestKind } from '../request-kind';
   import { app } from '../state.svelte';
-  import { threadStep, threadWhere } from '../thread-where';
-  import type { Thread } from '../types';
+  import { discussionStep, discussionWhere } from '../discussion-where';
+  import type { Discussion } from '../types';
   import Messages from './Messages.svelte';
-  import ThreadBadge from './ThreadBadge.svelte';
+  import DiscussionBadge from './DiscussionBadge.svelte';
 
-  /** The conversation picked in the strip, in full; the box under the panel replies to it. A resolved
+  /** The discussion picked in the strip, in full; the box under the panel replies to it. A resolved
    *  one ends with a line that says so. */
-  let { thread: t }: { thread: Thread } = $props();
+  let { discussion: t }: { discussion: Discussion } = $props();
   let expanded = $state(false);
   const a = $derived(t.anchor);
   const chunks = $derived(app.snap?.chunks ?? []);
-  const job = $derived(app.jobForThread(t.id));
-  const setStatus = (status: Thread['status']) => run(api.setThreadStatus(t.id, status));
+  const job = $derived(app.jobForDiscussion(t.id));
+  const setStatus = (status: Discussion['status']) => run(api.setDiscussionStatus(t.id, status));
 </script>
 
 <div class="discussion {t.status}">
   <header class="disc-head">
-    <ThreadBadge thread={t} size="lg" />
-    <button class="link anchor" class:gone={a?.outdated} onclick={() => revealThread(t)} title={a?.outdated ? 'This code has changed or been removed' : 'Show in the diff'}>{threadWhere(t, chunks)}</button>
-    {#if a?.outdated}<span class="badge outdated" title="The code this conversation was about has changed or been removed">outdated</span>{/if}
+    <DiscussionBadge discussion={t} size="lg" />
+    <button class="link anchor" class:gone={a?.outdated} onclick={() => revealDiscussion(t)} title={a?.outdated ? 'This code has changed or been removed' : 'Show in the diff'}>{discussionWhere(t, chunks)}</button>
+    {#if a?.outdated}<span class="badge outdated" title="The code this discussion was about has changed or been removed">outdated</span>{/if}
     <span class="spacer"></span>
     {#if t.status !== 'resolved'}<button class="small resolve" onclick={() => setStatus('resolved')} title="Mark as done">✓ Resolve</button>{/if}
   </header>
-  {#if threadStep(t, chunks)}<span class="muted small">{threadStep(t, chunks)}</span>{/if}
+  {#if discussionStep(t, chunks)}<span class="muted small">{discussionStep(t, chunks)}</span>{/if}
   {#if a?.excerpt}
     <button class="excerpt" class:expanded onclick={() => (expanded = !expanded)}><pre>{a.excerpt}</pre></button>
   {/if}

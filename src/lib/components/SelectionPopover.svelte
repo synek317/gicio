@@ -6,7 +6,7 @@
   import Composer from './Composer.svelte';
 
   /** Next to the selected lines, where the pointer is: accept them, put them off or reset them (with the
-   *  same marks as the gutter), or start a conversation about them in its own box. */
+   *  same marks as the gutter), or start a discussion about them in its own box. */
   let place = $state<string | null>(null);
 
   function position() {
@@ -53,6 +53,6 @@
       <button class="small mk-btn" onclick={() => markTarget(null)} title="Reset: back to pending (u)" aria-label="Reset">•</button>
       <button class="ghost small" onclick={() => (app.selection = [])} title="Clear the selection (Esc)">✕</button>
     </div>
-    <Composer send={askAboutSelection} compact start="Start discussion" focus={app.selectionFocus} placeholder={app.aiOn ? 'Ask about these lines… (c)' : 'Note about these lines… (c)'} />
+    <Composer send={askAboutSelection} compact start="Start discussion" focus={app.selectionFocus} placeholder={app.aiOn ? 'Ask about these lines… (c)' : 'Comment on these lines… (c)'} />
   </div>
 {/if}

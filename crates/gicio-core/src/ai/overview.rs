@@ -1,7 +1,7 @@
 //! A compact description of the whole change for chat and summary prompts.
 
 use crate::diff::{FileStatus, LineKind};
-use crate::review::{LineKey, Session, ThreadStatus};
+use crate::review::{DiscussionStatus, LineKey, Session};
 use crate::skip::SkipFilter;
 
 const DIFF_BUDGET: usize = 250_000;
@@ -44,9 +44,9 @@ pub fn change_overview(s: &Session) -> String {
     }
     let open: Vec<String> = s
         .state
-        .threads
+        .discussions
         .iter()
-        .filter(|t| t.status == ThreadStatus::Open)
+        .filter(|t| t.status == DiscussionStatus::Open)
         .filter_map(|t| t.messages.first().map(|m| format!("- {}", m.body.chars().take(160).collect::<String>())))
         .collect();
     if !open.is_empty() {

@@ -39,7 +39,7 @@
   {#snippet panel()}
     <PickerColumn heading="CLI" options={kinds} value={form.kind} pick={pickKind} />
     {#if none}
-      <PickerColumn heading="Without an AI" options={[]} value="" pick={() => {}} note="You review on your own: conversations become notes, and planning steps, the description check, AI reviews and fixes are off. Everything else works as usual." />
+      <PickerColumn heading="Without an AI" options={[]} value="" pick={() => {}} note="You review on your own: discussions hold your own comments, and planning steps, the description check, AI reviews and fixes are off. Everything else works as usual." />
     {:else if custom}
       <PickerColumn heading="Command" options={[]} value={form.command} pick={(v) => (form.command = v)} note="Any command that reads the prompt on stdin and prints the answer." other="ollama run qwen3-coder" />
       <PickerColumn heading="Reasoning" options={[]} value="" pick={() => {}} note="Not supported for custom commands." />

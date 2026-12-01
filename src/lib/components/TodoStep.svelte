@@ -16,7 +16,7 @@
 </script>
 
 <li class="qrow">
-  <button class="qitem later-step" class:done class:deferred={!done} class:active onclick={() => go({ kind: 'todo' })} title="Everything still waiting for a decision: AI changes, unresolved conversations, lines left for later, findings, unmet requirements">
+  <button class="qitem later-step" class:done class:deferred={!done} class:active onclick={() => go({ kind: 'todo' })} title="Everything still waiting for a decision: AI changes, unresolved discussions, lines left for later, findings, unmet requirements">
     <span class="qicon">{done ? '✓' : '⏸'}</span>
     <span class="qtext">
       <span class="qtitle">{label}. To do</span>

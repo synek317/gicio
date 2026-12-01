@@ -38,7 +38,7 @@
   }
 </script>
 
-<div class="threads-body task-panel">
+<div class="discussions-body task-panel">
   {#if editing || !s.intent}
     <div class="card">
       <IntentField id="task-intent" label="What should this change do?" bind:value={draft} />

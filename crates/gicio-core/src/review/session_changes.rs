@@ -1,7 +1,7 @@
 use super::line_endings::with_line_endings_of;
 use super::{AgentChange, ChangeStatus, LineKey, MarkStatus, Session};
 use crate::diff::{compute_hunks, FileDiff, FileStatus, Side};
-use crate::domain::{ChangeId, FilePath, ThreadId, TreeId};
+use crate::domain::{ChangeId, DiscussionId, FilePath, TreeId};
 use crate::git;
 use anyhow::{bail, Context, Result};
 use std::collections::HashSet;
@@ -17,7 +17,7 @@ impl Session {
     }
 
     /// Records what changed since `before` as an AI change to keep or undo. `None` when nothing did.
-    pub fn record_change(&mut self, before: Option<TreeId>, title: &str, by: &str, thread: Option<ThreadId>) -> Option<ChangeId> {
+    pub fn record_change(&mut self, before: Option<TreeId>, title: &str, by: &str, discussion: Option<DiscussionId>) -> Option<ChangeId> {
         let before = before?;
         let after = self.snapshot_tree()?;
         if after == before {
@@ -25,7 +25,7 @@ impl Session {
         }
         let files = git::changed_between(&self.state.repo, &before, &after).ok().filter(|f| !f.is_empty())?;
         let id = self.state.next_change_id();
-        self.state.changes.push(AgentChange { id: id.clone(), title: title.chars().take(80).collect(), by: by.to_string(), thread, before, after, files, status: ChangeStatus::Pending });
+        self.state.changes.push(AgentChange { id: id.clone(), title: title.chars().take(80).collect(), by: by.to_string(), discussion, before, after, files, status: ChangeStatus::Pending });
         self.touch();
         let _ = self.save();
         Some(id)

@@ -2,10 +2,10 @@ import { changedKeys, keyOf } from './keys';
 import { notifications, type NoticeKind } from './notifications.svelte';
 import { toAppError } from './app-error';
 import { hunksProgress, progressState, type Progress, type ProgressState } from './progress';
-import { withThreads } from './step-state';
+import { withDiscussions } from './step-state';
 import { sliceHunk } from './slice';
 import { todoItems, type TodoKind } from './todo';
-import type { Finding, AnchorInput, Chunk, FileDiff, Hunk, JobInfo, LspStatus, MarkStatus, Note, Snapshot, SourceLocation, Thread } from './types';
+import type { Finding, AnchorInput, Chunk, FileDiff, Hunk, JobInfo, LspStatus, MarkStatus, Note, Snapshot, SourceLocation, Discussion } from './types';
 
 export type View =
   | { kind: 'chunk'; id: string }
@@ -34,14 +34,14 @@ class AppState {
   focusedHunk = $state<string | null>(null);
   /** Text to prefill the next composer with (e.g. from a finding). */
   composerDraft = $state('');
-  /** A new conversation about lines or a step (the whole change has its own card). */
+  /** A new discussion about lines or a step (the whole change has its own card). */
   composer = $state<{ anchor: AnchorInput | null; chunk: string | null } | null>(null);
-  activeThread = $state<string | null>(null);
-  /** Bumped to put the cursor in the box of the conversations panel. */
+  activeDiscussion = $state<string | null>(null);
+  /** Bumped to put the cursor in the box of the discussions panel. */
   chatFocus = $state(0);
   /** Bumped to put the cursor in the box next to the selection. */
   selectionFocus = $state(0);
-  /** Which conversation history the panel shows: what is on screen (the step) or the whole change. */
+  /** Which discussion history the panel shows: what is on screen (the step) or the whole change. */
   convScope = $state<'here' | 'whole'>('here');
   /** Hunk (view id) being edited in place; the editor opens at `line` (new side), which was `offset`
    *  pixels below the top of the diff scroller, so the code stays where it was on screen. */
@@ -109,12 +109,12 @@ class AppState {
 
   overall = $derived(hunksProgress(this.snap?.files.flatMap((f) => f.hunks) ?? [], this.marks));
 
-  /** `${path}|${side}|${line}` -> threads anchored there, for gutter markers. */
-  threadLines = $derived.by(() => {
-    const m = new Map<string, Thread[]>();
-    for (const t of this.snap?.threads ?? []) {
+  /** `${path}|${side}|${line}` -> discussions anchored there, for gutter markers. */
+  discussionLines = $derived.by(() => {
+    const m = new Map<string, Discussion[]>();
+    for (const t of this.snap?.discussions ?? []) {
       const a = t.anchor;
-      // A conversation whose code is gone, or that is resolved, has no place in the code any more.
+      // A discussion whose code is gone, or that is resolved, has no place in the code any more.
       if (!a || a.outdated || t.status === 'resolved') continue;
       for (let l = a.start; l <= a.end; l++) {
         const k = `${a.path}|${a.side}|${l}`;
@@ -124,8 +124,8 @@ class AppState {
     return m;
   });
 
-  /** Each conversation's number: #1 is the first one started in this review, #2 the next, and so on. */
-  threadNo = $derived(new Map((this.snap?.threads ?? []).map((t, i) => [t.id, i + 1])));
+  /** Each discussion's number: #1 is the first one started in this review, #2 the next, and so on. */
+  discussionNo = $derived(new Map((this.snap?.discussions ?? []).map((t, i) => [t.id, i + 1])));
 
   /** `${path}|${side}|${line}` -> open findings covering that line. */
   findingLines = $derived.by(() => {
@@ -156,16 +156,16 @@ class AppState {
   /** The topmost file of the view that is on screen; the file tree follows it. */
   currentFile = $derived(this.viewHunks.map((h) => h.path).find((p) => this.onScreen[p]) ?? null);
 
-  /** Everything waiting for a decision: AI changes, conversations left for later, findings, unmet requirements. */
+  /** Everything waiting for a decision: AI changes, discussions left for later, findings, unmet requirements. */
   todo = $derived(this.snap ? todoItems(this.snap) : []);
   /** Anything in To do, including lines put off for later. */
   hasTodo = $derived(this.overall.deferred > 0 || this.todo.length > 0);
-  /** The review runs with an AI; without one, conversations are the reviewer's own notes. */
+  /** The review runs with an AI; without one, discussions are the reviewer's own notes. */
   aiOn = $derived(this.snap?.backend.engine.kind !== 'none');
   /** Every changed line accepted, To do empty and the AI idle: the review is done. */
   finished = $derived(
     !!this.snap && this.overall.total > 0 && this.overall.pending === 0 && !this.hasTodo && !this.snap.planning
-      && !this.snap.threads.some((t) => t.busy),
+      && !this.snap.discussions.some((t) => t.busy),
   );
   /** The "review finished" dialog. */
   showFinish = $state(false);
@@ -196,9 +196,9 @@ class AppState {
     return hunksProgress(this.chunkHunks(c), this.marks);
   }
 
-  /** Where a step stands: its lines, and its conversations, which keep it from being done while open. */
+  /** Where a step stands: its lines, and its discussions, which keep it from being done while open. */
   stepState(c: Chunk): ProgressState {
-    return withThreads(progressState(this.chunkProgress(c)), this.snap?.threads.filter((t) => t.chunk === c.id) ?? []);
+    return withDiscussions(progressState(this.chunkProgress(c)), this.snap?.discussions.filter((t) => t.chunk === c.id) ?? []);
   }
 
   applySnapshot(s: Snapshot) {
@@ -227,8 +227,8 @@ class AppState {
     this.jobs = this.jobs.map((j) => (j.id === id ? { ...j, log: [...j.log.slice(-399), line] } : j));
   }
 
-  jobForThread(thread: string): JobInfo | undefined {
-    return this.jobs.findLast((j) => j.thread === thread && (j.status === 'running' || j.status === 'queued'));
+  jobForDiscussion(discussion: string): JobInfo | undefined {
+    return this.jobs.findLast((j) => j.discussion === discussion && (j.status === 'running' || j.status === 'queued'));
   }
 
   /** `ms`: how long it pops up in the corner; it stays in the notification list until dismissed.

@@ -1,6 +1,6 @@
-use super::{Chunk, Marks, Message, Thread};
+use super::{Chunk, Discussion, Marks, Message};
 use crate::ai::AiBackend;
-use crate::domain::{ChunkId, CommitId, GitRef, RepoRoot, ThreadId, Timestamp};
+use crate::domain::{ChunkId, CommitId, DiscussionId, GitRef, RepoRoot, Timestamp};
 use serde::{Deserialize, Serialize};
 
 /// Everything about a review that is persisted between runs.
@@ -14,7 +14,9 @@ pub struct ReviewState {
     pub backend: AiBackend,
     pub chunks: Vec<Chunk>,
     pub marks: Marks,
-    pub threads: Vec<Thread>,
+    /// Saved as `threads` before they were called discussions.
+    #[serde(alias = "threads")]
+    pub discussions: Vec<Discussion>,
     pub planned_by_ai: bool,
     /// How many steps the AI was last asked to plan.
     #[serde(default)]
@@ -66,7 +68,7 @@ pub struct ReviewState {
 
 impl ReviewState {
     pub fn new(repo: RepoRoot, base_ref: GitRef, base_commit: CommitId, backend: AiBackend) -> Self {
-        Self { repo, base_ref, base_commit, backend, chunks: Vec::new(), marks: Marks::default(), threads: Vec::new(), planned_by_ai: false, step_count: Default::default(), file_split: Default::default(), diff_options: Default::default(), stage_mode: Default::default(), chat: Vec::new(), chat_ai: None, summary: None, findings: Vec::new(), changes: Vec::new(), line_signature: Vec::new(), last_chunk: None, intent: None, intent_check: None, pull_request: None, ai_conclusions: None, created_at: Some(Timestamp::now()), next_id: 1 }
+        Self { repo, base_ref, base_commit, backend, chunks: Vec::new(), marks: Marks::default(), discussions: Vec::new(), planned_by_ai: false, step_count: Default::default(), file_split: Default::default(), diff_options: Default::default(), stage_mode: Default::default(), chat: Vec::new(), chat_ai: None, summary: None, findings: Vec::new(), changes: Vec::new(), line_signature: Vec::new(), last_chunk: None, intent: None, intent_check: None, pull_request: None, ai_conclusions: None, created_at: Some(Timestamp::now()), next_id: 1 }
     }
 
     fn next(&mut self) -> u64 {
@@ -79,8 +81,8 @@ impl ReviewState {
         ChunkId::new(self.next())
     }
 
-    pub fn next_thread_id(&mut self) -> ThreadId {
-        ThreadId::new(self.next())
+    pub fn next_discussion_id(&mut self) -> DiscussionId {
+        DiscussionId::new(self.next())
     }
 
     pub fn next_change_id(&mut self) -> crate::domain::ChangeId {
@@ -93,5 +95,40 @@ impl ReviewState {
 
     pub fn next_requirement_id(&mut self) -> super::RequirementId {
         super::RequirementId::new(self.next())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::review::{AgentChange, DiscussionStatus};
+
+    /// A new review of a fresh repository named `name`, as saved.
+    fn saved(name: &str) -> serde_json::Value {
+        let dir = std::env::temp_dir().join(format!("gicio-test-state-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(std::process::Command::new("git").args(["init", "-q"]).current_dir(&dir).status().unwrap().success());
+        let repo = RepoRoot::new(dir.canonicalize().unwrap()).unwrap();
+        let commit = CommitId::new("0123456789abcdef0123456789abcdef01234567").unwrap();
+        serde_json::to_value(ReviewState::new(repo, GitRef::new("HEAD").unwrap(), commit, AiBackend::default())).unwrap()
+    }
+
+    #[test]
+    fn a_review_saved_with_threads_loads_them_as_discussions() {
+        let mut v = saved("threads");
+        let o = v.as_object_mut().unwrap();
+        o.remove("discussions");
+        o.insert("threads".into(), serde_json::json!([{ "id": "t1", "chunk": null, "anchor": null, "status": "open", "allowEdits": true, "messages": [] }]));
+        o.insert("changes".into(), serde_json::json!([{ "id": "a2", "title": "Fix", "by": "claude", "thread": "t1", "before": "b".repeat(40), "after": "c".repeat(40), "files": [], "status": "pending" }]));
+        let s: ReviewState = serde_json::from_value(v).unwrap();
+        assert_eq!((s.discussions.len(), s.discussions[0].status), (1, DiscussionStatus::Open));
+        let c: &AgentChange = &s.changes[0];
+        assert_eq!(c.discussion.as_ref().map(|d| d.as_str()), Some("t1"));
+    }
+
+    #[test]
+    fn discussions_are_saved_under_their_own_name() {
+        let v = saved("discussions");
+        assert!(v.get("discussions").is_some() && v.get("threads").is_none());
     }
 }

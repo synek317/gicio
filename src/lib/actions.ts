@@ -6,12 +6,14 @@ import { hunkProgress } from './progress';
 import { go, leaveEditor, leaveReview } from './nav';
 import { draftOf, stashStartDraft } from './start-draft';
 import { scrollToLine, scrollToRows } from './scroll';
-import { anchorRows, nearestHunk, stepOfAnchor } from './thread-place';
+import { anchorRows, nearestHunk, stepOfAnchor } from './discussion-place';
 import { blockKey, setCollapsed } from './files-nav';
 import { afterAccept } from './blank-lines';
 import { showPanel } from './panels.svelte';
 import { previewOff } from './preview';
 import { retryKind } from './retry';
+import { autoPostComment } from './auto-post-comment';
+import { requestKind } from './request-kind';
 export { scrollToLine } from './scroll';
 import { app } from './state.svelte';
 import type { AnchorInput, Hunk, MarkStatus, SendMode, Snapshot, StepCount } from './types';
@@ -141,11 +143,11 @@ function currentAnchor(): AnchorInput | null {
   return { path: h.path, side: 'old', start: h.oldStart, end: h.oldStart + Math.max(h.oldLen, 1) - 1 };
 }
 
-/** The step on screen, which new conversations belong to. */
+/** The step on screen, which new discussions belong to. */
 export const stepOnScreen = () => (app.view?.kind === 'chunk' ? app.view.id : null);
 
-/** A new conversation: about the selected lines in the box next to them; else, in the box of the
- *  conversations panel, about the focused hunk, else the current step, else the whole change. */
+/** A new discussion: about the selected lines in the box next to them; else, in the box of the
+ *  discussions panel, about the focused hunk, else the current step, else the whole change. */
 export function openComposer(anchored = true) {
   // With lines selected, their own box (next to them) takes it.
   if (anchored && app.selection.length) {
@@ -157,11 +159,11 @@ export function openComposer(anchored = true) {
   if (!anchor && !chunk) return focusChat();
   showPanel('right');
   app.convScope = 'here';
-  app.activeThread = null;
+  app.activeDiscussion = null;
   app.composer = { anchor, chunk };
 }
 
-/** Opens the conversation about the whole change. */
+/** Opens the discussion about the whole change. */
 export function focusChat() {
   showPanel('right');
   app.convScope = 'whole';
@@ -169,9 +171,9 @@ export function focusChat() {
   app.chatFocus++;
 }
 
-/** Shows a conversation in the conversations panel, where the box then replies to it. */
-export function showConversation(t: { id: string }) {
-  app.activeThread = t.id;
+/** Shows a discussion in the discussions panel, where the box then replies to it. */
+export function showDiscussion(t: { id: string }) {
+  app.activeDiscussion = t.id;
   app.composer = null;
   showPanel('right');
   app.convScope = 'here';
@@ -179,33 +181,46 @@ export function showConversation(t: { id: string }) {
 
 const COMMENT_TOAST = 'Comment left. It waits in To do, the last step, where the AI can answer all comments at once.';
 
-/** Starts a conversation about `anchor` (lines) in `chunk` (a step); both null: the whole change. */
-export async function startConversation(chunk: string | null, anchor: AnchorInput | null, mode: SendMode, body: string, allowEdits: boolean) {
+/** After a comment is left in `discussion`: posts it to the pull or merge request when that is set to
+ *  happen right away, and says where it went. */
+async function afterComment(discussion: string) {
+  const posted = await autoPostComment(discussion);
+  if (posted) app.toast(`Comment left and posted to the ${requestKind()}.`);
+  else if (posted === null && app.aiOn) app.toast(COMMENT_TOAST);
+}
+
+/** Starts a discussion about `anchor` (lines) in `chunk` (a step); both null: the whole change. */
+export async function startDiscussion(chunk: string | null, anchor: AnchorInput | null, mode: SendMode, body: string, allowEdits: boolean) {
   if (!body.trim()) return;
   try {
-    const id = await api.createThread(chunk, anchor, allowEdits);
-    showConversation({ id });
-    if ((await run(api.sendMessage(id, body, mode, null))) && mode === 'note' && app.aiOn) app.toast(COMMENT_TOAST);
+    const id = await api.createDiscussion(chunk, anchor, allowEdits);
+    showDiscussion({ id });
+    if ((await run(api.sendMessage(id, body, mode, null))) && mode === 'note') await afterComment(id);
   } catch (e) {
     app.fail(e);
   }
 }
 
-/** Starts the conversation about the lines or the step picked for the box of the conversations panel. */
-/** Starts a conversation about the selected lines, from the box next to them. */
+/** Writes in an existing discussion: the AI answers now (`ask`), or it is a comment (`note`). */
+export async function reply(discussion: string, mode: SendMode, body: string, allowEdits: boolean) {
+  if ((await run(api.sendMessage(discussion, body, mode, allowEdits))) && mode === 'note') await afterComment(discussion);
+}
+
+/** Starts the discussion about the lines or the step picked for the box of the discussions panel. */
+/** Starts a discussion about the selected lines, from the box next to them. */
 export async function askAboutSelection(mode: SendMode, body: string, allowEdits: boolean) {
   const anchor = currentAnchor();
   if (!anchor) return;
   app.selection = [];
-  await startConversation(stepOnScreen(), anchor, mode, body, allowEdits);
+  await startDiscussion(stepOnScreen(), anchor, mode, body, allowEdits);
 }
 
-export async function startThread(mode: SendMode, body: string, allowEdits: boolean) {
+export async function startComposedDiscussion(mode: SendMode, body: string, allowEdits: boolean) {
   const c = app.composer;
   if (!c) return;
   app.composer = null;
   if (c.anchor) app.selection = [];
-  await startConversation(c.chunk, c.anchor, mode, body, allowEdits);
+  await startDiscussion(c.chunk, c.anchor, mode, body, allowEdits);
 }
 
 /** Plans the steps with AI: all of them, or with `replan` only those not started. With `stay` (planning
@@ -219,7 +234,7 @@ export async function plan(replan: boolean, steps: StepCount, stay = false) {
     // Steps planned before it failed stay; the rest is one step per file until it runs again.
     return app.fail(e, { prefix: 'Planning failed', retry: again });
   }
-  app.toast(`AI plan ready: ${app.snap?.chunks.length} chunks`);
+  app.toast(`AI plan ready: ${app.snap?.chunks.length} steps`);
   // Steps arrive while the plan streams in; someone already reviewing a planned step stays there.
   const here = app.view?.kind === 'chunk' ? app.chunk(app.view.id) : undefined;
   const first = app.snap?.chunks.find((c) => app.chunkProgress(c).pending > 0) ?? app.snap?.chunks[0];
@@ -227,11 +242,11 @@ export async function plan(replan: boolean, steps: StepCount, stay = false) {
 }
 
 
-/** Opens a conversation and shows its code: the step with its lines (its own step first, so a
- *  conversation started in a step returns there), scrolled to them. Lines the view already shows stay
+/** Opens a discussion and shows its code: the step with its lines (its own step first, so a
+ *  discussion started in a step returns there), scrolled to them. Lines the view already shows stay
  *  in it. Code no longer in the diff (outdated) shows the closest change of its file. */
-export function revealThread(t: { id: string; chunk: string | null; anchor: (AnchorInput & { outdated?: boolean }) | null }) {
-  showConversation(t);
+export function revealDiscussion(t: { id: string; chunk: string | null; anchor: (AnchorInput & { outdated?: boolean }) | null }) {
+  showDiscussion(t);
   const a = t.anchor;
   const inStep = (id: string) => app.view?.kind === 'chunk' && app.view.id === id;
   if (!a) {

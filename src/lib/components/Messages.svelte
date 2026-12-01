@@ -8,7 +8,7 @@
   import JobLog from './JobLog.svelte';
   import MessageBody from './MessageBody.svelte';
 
-  /** One conversation: its messages and, while the AI works on it, what it is doing. With `post`
+  /** One discussion: its messages and, while the AI works on it, what it is doing. With `post`
    *  (a review of a pull or merge request, `requestKind` being PR or MR) your messages and the AI's
    *  answers can be posted there. */
   let { messages, busy = false, busyText, job, post, requestKind = 'PR' }: { messages: Message[]; busy?: boolean; busyText: string; job?: JobInfo; post?: (index: number) => Promise<unknown>; requestKind?: string } = $props();

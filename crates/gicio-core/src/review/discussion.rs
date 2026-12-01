@@ -1,13 +1,13 @@
 use crate::ai::AiConversation;
 use crate::diff::Side;
-use crate::domain::{ChangeId, ChunkId, FilePath, ThreadId};
+use crate::domain::{ChangeId, ChunkId, DiscussionId, FilePath};
 use crate::pull_request::comments::{RemoteNoteId, RemoteThread};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum ThreadStatus {
-    /// Not resolved yet, so waiting in To do. Reviews saved when a thread could be left "for later" load as open.
+pub enum DiscussionStatus {
+    /// Not resolved yet, so waiting in To do. Reviews saved when a discussion could be left "for later" load as open.
     #[serde(alias = "deferred")]
     Open,
     Resolved,
@@ -20,7 +20,7 @@ pub struct Anchor {
     pub side: Side,
     pub start: u32,
     pub end: u32,
-    /// The anchored lines' text when the thread was created.
+    /// The anchored lines' text when the discussion was created.
     pub excerpt: String,
     /// That code is gone (changed or removed).
     #[serde(default)]
@@ -73,16 +73,16 @@ impl Message {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Thread {
-    pub id: ThreadId,
+pub struct Discussion {
+    pub id: DiscussionId,
     pub chunk: Option<ChunkId>,
     pub anchor: Option<Anchor>,
-    pub status: ThreadStatus,
+    pub status: DiscussionStatus,
     pub allow_edits: bool,
     pub messages: Vec<Message>,
     #[serde(default)]
     pub busy: bool,
-    /// The discussion this thread is on the pull or merge request.
+    /// Which discussion on the pull or merge request this one is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remote: Option<RemoteThread>,
     /// The AI CLI conversation that answered here, for follow-ups to continue.
@@ -90,11 +90,11 @@ pub struct Thread {
     pub ai: Option<AiConversation>,
 }
 
-impl Thread {
+impl Discussion {
     /// An open comment the AI has not answered: the reviewer's message is the last one (left without
     /// asking the AI). From To do the AI answers all of these at once, like a submitted review.
     pub fn awaits_answer(&self) -> bool {
-        self.status == ThreadStatus::Open && !self.busy && self.messages.iter().rev().find(|m| m.kind == MessageKind::Text).is_some_and(|m| matches!(m.author, Author::Human))
+        self.status == DiscussionStatus::Open && !self.busy && self.messages.iter().rev().find(|m| m.kind == MessageKind::Text).is_some_and(|m| matches!(m.author, Author::Human))
     }
 }
 
@@ -102,8 +102,8 @@ impl Thread {
 mod tests {
     use super::*;
 
-    fn thread(messages: Vec<Message>) -> Thread {
-        Thread { id: ThreadId::from_raw("t1"), chunk: None, anchor: None, status: ThreadStatus::Open, allow_edits: true, messages, busy: false, remote: None, ai: None }
+    fn discussion(messages: Vec<Message>) -> Discussion {
+        Discussion { id: DiscussionId::from_raw("t1"), chunk: None, anchor: None, status: DiscussionStatus::Open, allow_edits: true, messages, busy: false, remote: None, ai: None }
     }
 
     fn text(author: Author) -> Message {
@@ -112,34 +112,34 @@ mod tests {
 
     #[test]
     fn a_comment_left_without_the_ai_awaits_an_answer() {
-        assert!(thread(vec![text(Author::Human)]).awaits_answer());
+        assert!(discussion(vec![text(Author::Human)]).awaits_answer());
     }
 
     #[test]
     fn an_answered_comment_does_not() {
         let ai = Author::Ai { backend: "claude".into() };
-        assert!(!thread(vec![text(Author::Human), text(ai)]).awaits_answer());
+        assert!(!discussion(vec![text(Author::Human), text(ai)]).awaits_answer());
     }
 
     #[test]
     fn a_system_note_after_the_comment_does_not_count_as_an_answer() {
         let note = Message::new(Author::System, MessageKind::CodeChanged, "changed");
-        assert!(thread(vec![text(Author::Human), note]).awaits_answer());
+        assert!(discussion(vec![text(Author::Human), note]).awaits_answer());
     }
 
     #[test]
-    fn resolved_busy_or_empty_threads_do_not() {
-        let mut t = thread(vec![text(Author::Human)]);
-        t.status = ThreadStatus::Resolved;
+    fn resolved_busy_or_empty_discussions_do_not() {
+        let mut t = discussion(vec![text(Author::Human)]);
+        t.status = DiscussionStatus::Resolved;
         assert!(!t.awaits_answer());
-        let mut t = thread(vec![text(Author::Human)]);
+        let mut t = discussion(vec![text(Author::Human)]);
         t.busy = true;
         assert!(!t.awaits_answer());
-        assert!(!thread(vec![]).awaits_answer());
+        assert!(!discussion(vec![]).awaits_answer());
     }
 
     #[test]
-    fn a_thread_saved_as_left_for_later_loads_as_open() {
-        assert_eq!(serde_json::from_str::<ThreadStatus>("\"deferred\"").unwrap(), ThreadStatus::Open);
+    fn a_discussion_saved_as_left_for_later_loads_as_open() {
+        assert_eq!(serde_json::from_str::<DiscussionStatus>("\"deferred\"").unwrap(), DiscussionStatus::Open);
     }
 }

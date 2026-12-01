@@ -288,7 +288,7 @@ mod tests {
         let refs: Vec<_> = s.files.iter().flat_map(|f| f.hunks.iter().map(super::super::HunkRef::of)).collect();
         once(crate::ai::build_ai_review_prompt(&s, &refs, None, &extra));
         let chunk = s.state.chunks[0].id.clone();
-        for t in [s.create_thread(None, None, false), s.create_thread(Some(chunk), None, false)] {
+        for t in [s.create_discussion(None, None, false), s.create_discussion(Some(chunk), None, false)] {
             once(crate::ai::build_ask_prompt(&s, &t, &extra).unwrap());
         }
         std::fs::remove_dir_all(&dir).unwrap();

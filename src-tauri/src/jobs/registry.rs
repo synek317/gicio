@@ -53,7 +53,7 @@ pub struct JobInfo {
     pub kind: JobKind,
     pub status: JobStatus,
     pub title: String,
-    pub thread: Option<String>,
+    pub discussion: Option<String>,
     pub log: Vec<String>,
     /// Why it failed, in full, for the failure's notice.
     pub error: Option<CommandError>,
@@ -81,12 +81,12 @@ struct LogEvent<'a> {
 }
 
 impl Jobs {
-    pub fn add(&self, app: &AppHandle, kind: JobKind, title: String, thread: Option<String>, status: JobStatus) -> JobId {
+    pub fn add(&self, app: &AppHandle, kind: JobKind, title: String, discussion: Option<String>, status: JobStatus) -> JobId {
         let id = {
             let mut i = self.inner.lock().unwrap();
             i.next += 1;
             let id = JobId(format!("j{}", i.next));
-            i.list.push(JobInfo { id: id.clone(), kind, status, title, thread, log: Vec::new(), error: None });
+            i.list.push(JobInfo { id: id.clone(), kind, status, title, discussion, log: Vec::new(), error: None });
             id
         };
         self.emit(app);

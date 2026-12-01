@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { toAppError } from './app-error';
-import type { FileSplit, SearchQuery, SearchResults, LaunchArgs, DiffOptions, FileDiff, FindingStatus, FinishAction, RequirementStatus, ReviewScope, StageMode, Symbol, Tool, AiBackend, AnchorInput, FileTexts, HandBackInfo, HandBackPlan, HandedBack, JobInfo, LineKey, LspStatus, MarkStatus, PreparedPullRequest, PullRequestInfo, SendMode, Snapshot, SourceLocation, CommandReport, StepCount, ThreadStatus } from './types';
+import type { FileSplit, SearchQuery, SearchResults, LaunchArgs, DiffOptions, FileDiff, FindingStatus, FinishAction, RequirementStatus, ReviewScope, StageMode, Symbol, Tool, AiBackend, AnchorInput, FileTexts, HandBackInfo, HandBackPlan, HandedBack, JobInfo, LineKey, LspStatus, MarkStatus, PreparedPullRequest, PullRequestInfo, SendMode, Snapshot, SourceLocation, CommandReport, StepCount, DiscussionStatus } from './types';
 
 export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -21,7 +21,7 @@ export const api = {
     call<Snapshot>('open_session', { repo, base, backend, stageMode, intent, fresh, pullRequest, resume }),
   preparePullRequest: (url: string, candidates: string[]) => call<PreparedPullRequest>('prepare_pull_request', { url, candidates }),
   syncPullRequestComments: () => call<{ added: number; snapshot: Snapshot }>('sync_pull_request_comments'),
-  postToPullRequest: (thread: string, message: number) => call<Snapshot>('post_to_pull_request', { thread, message }),
+  postToPullRequest: (discussion: string, message: number) => call<Snapshot>('post_to_pull_request', { discussion, message }),
   pullRequestHandBackInfo: () => call<HandBackInfo>('pull_request_hand_back_info'),
   /** Acts on the forge (approve, suggestions, new request): only after the reviewer confirmed it. */
   handBackPullRequest: (plan: HandBackPlan) => call<HandedBack>('hand_back_pull_request', { plan }),
@@ -38,8 +38,8 @@ export const api = {
   saveFile: (path: string, text: string, after: string | null) => call<Snapshot>('save_file', { path, text, after }),
   planAi: (steps: StepCount) => call<Snapshot>('plan_ai', { steps }),
   replanAi: (steps: StepCount) => call<Snapshot>('replan_ai', { steps }),
-  createThread: (chunk: string | null, anchor: AnchorInput | null, allowEdits: boolean) => call<string>('create_thread', { chunk, anchor, allowEdits }),
-  sendMessage: (thread: string, body: string, mode: SendMode, allowEdits: boolean | null) => call<Snapshot>('send_message', { thread, body, mode, allowEdits }),
+  createDiscussion: (chunk: string | null, anchor: AnchorInput | null, allowEdits: boolean) => call<string>('create_discussion', { chunk, anchor, allowEdits }),
+  sendMessage: (discussion: string, body: string, mode: SendMode, allowEdits: boolean | null) => call<Snapshot>('send_message', { discussion, body, mode, allowEdits }),
   listJobs: () => call<JobInfo[]>('list_jobs'),
   cancelJob: (id: string) => call<void>('cancel_job', { id }),
   setBackend: (backend: AiBackend) => call<Snapshot>('set_backend', { backend }),
@@ -81,7 +81,7 @@ export const api = {
   changeDiff: (id: string) => call<FileDiff[]>('change_diff', { id }),
   acceptChange: (id: string) => call<Snapshot>('accept_change', { id }),
   rejectChange: (id: string) => call<[Snapshot, string[]]>('reject_change', { id }),
-  setThreadStatus: (thread: string, status: ThreadStatus) => call<Snapshot>('set_thread_status', { thread, status }),
+  setDiscussionStatus: (discussion: string, status: DiscussionStatus) => call<Snapshot>('set_discussion_status', { discussion, status }),
   lspStatus: () => call<LspStatus>('lsp_status'),
   lspInstall: () => call<null>('lsp_install'),
   lspRestart: () => call<null>('lsp_restart'),

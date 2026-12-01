@@ -103,6 +103,7 @@
           <label class="toggle"><input type="checkbox" bind:checked={draft.prefs.notesExpanded} /> Show AI notes (?) expanded</label>
           <label class="toggle"><input type="checkbox" bind:checked={draft.prefs.confirmStartOver} /> Ask before “Start over”</label>
           <label class="toggle"><input type="checkbox" bind:checked={draft.prefs.offerLspInstall} /> Offer to install a missing language server (rust-analyzer, csharp-ls)</label>
+          <label class="toggle" title="Off: a comment stays in gicio until you post it with Post to PR / MR on the message. Either way it also waits in To do until resolved."><input type="checkbox" bind:checked={draft.prefs.autoPostComments} /> Reviewing a pull or merge request: post each comment you leave to it right away</label>
           <label class="toggle"><input type="checkbox" bind:checked={draft.prefs.autoChecks} /> Run cargo clippy / dotnet build in the background when a review opens (warnings go to To do)</label>
           <label>Language server hover delay (ms)
             <input type="number" min="100" max="3000" step="50" bind:value={draft.prefs.hoverDelayMs} />

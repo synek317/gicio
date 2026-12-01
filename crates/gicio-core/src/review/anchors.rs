@@ -56,8 +56,8 @@ impl Session {
                 None => Place::Outdated,
             }
         };
-        let mut threads = std::mem::take(&mut self.state.threads);
-        for t in threads.iter_mut() {
+        let mut discussions = std::mem::take(&mut self.state.discussions);
+        for t in discussions.iter_mut() {
             let Some(a) = t.anchor.as_mut() else { continue };
             match place(self, &a.path, a.side, &a.excerpt, a.start) {
                 Place::At(start) => {
@@ -69,7 +69,7 @@ impl Session {
                 Place::Unknown => {}
             }
         }
-        self.state.threads = threads;
+        self.state.discussions = discussions;
         let mut findings = std::mem::take(&mut self.state.findings);
         for f in findings.iter_mut() {
             match place(self, &f.path, f.side, &f.code, f.line) {

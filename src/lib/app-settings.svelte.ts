@@ -7,7 +7,7 @@ import { defaultPanelPrefs, type PanelPrefs } from './panel-prefs';
 import { defaultStartOptions, type StartOptions } from './start-options';
 import { upgradeStepCount } from './step-count';
 import { parseThemeChoice, type ThemeChoice } from './themes/catalog';
-import type { ProjectCommand } from './types';
+import type { ProjectCommand, SendMode } from './types';
 
 export interface Prefs {
   layout: 'split' | 'unified';
@@ -28,6 +28,11 @@ export interface Prefs {
   panels: PanelPrefs;
   /** Colour theme of the whole app, code included. */
   theme: ThemeChoice;
+  /** What the main button of the discussion box (and ↵) does with AI: start a discussion the AI
+   *  answers now, or leave a comment it answers later. The other one is under its arrow (and ⌘↵). */
+  sendMode: SendMode;
+  /** Reviewing a pull or merge request: a comment left is posted there right away. */
+  autoPostComments: boolean;
 }
 
 export interface AppSettings {
@@ -63,7 +68,7 @@ export function defaultSettings(): AppSettings {
     skipPatterns: [...DEFAULT_SKIP],
     commands: defaultCommands(),
     start: defaultStartOptions(),
-    prefs: { layout: 'split', autoAdvance: true, notesExpanded: false, confirmStartOver: true, hoverDelayMs: 450, blankLines: 'ask', renameAccepted: 'ask', offerLspInstall: true, autoChecks: true, panels: defaultPanelPrefs(), theme: 'system' },
+    prefs: { layout: 'split', autoAdvance: true, notesExpanded: false, confirmStartOver: true, hoverDelayMs: 450, blankLines: 'ask', renameAccepted: 'ask', offerLspInstall: true, autoChecks: true, panels: defaultPanelPrefs(), theme: 'system', sendMode: 'ask', autoPostComments: false },
     keybindings: defaultKeybindings(),
   };
 }
@@ -96,7 +101,7 @@ function merge(raw: Partial<AppSettings> | null): AppSettings {
     skipLowValue: raw.skipLowValue ?? true,
     skipPatterns: raw.skipPatterns ?? [...DEFAULT_SKIP],
     commands: (raw.commands ?? defaultCommands()).map((c) => ({ ...c, touches: c.touches ?? [] })),
-    prefs: { ...d.prefs, ...raw.prefs, theme: parseThemeChoice(raw.prefs?.theme) },
+    prefs: { ...d.prefs, ...raw.prefs, theme: parseThemeChoice(raw.prefs?.theme), sendMode: raw.prefs?.sendMode === 'note' ? 'note' : 'ask', autoPostComments: raw.prefs?.autoPostComments === true },
     keybindings: mergeKeybindings(d.keybindings, raw.keybindings),
   };
 }

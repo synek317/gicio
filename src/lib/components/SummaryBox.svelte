@@ -7,7 +7,7 @@
 
   const s = $derived(app.snap!);
   const job = $derived(app.jobs.findLast((j) => j.kind === 'summary' && j.status === 'running'));
-  // The summary is the first thing to read; once a conversation is going it folds away.
+  // The summary is the first thing to read; once a discussion is going it folds away.
   let open = $state(untrack(() => !app.snap?.chat.length));
 
   function generate(e: MouseEvent) {

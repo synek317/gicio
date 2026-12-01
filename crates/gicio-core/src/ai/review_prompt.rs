@@ -3,16 +3,16 @@
 use super::json_extract::extract_object_with_key;
 use super::overview::change_overview;
 use super::{instructions_prompt, ExtraInstructions};
-use crate::domain::ThreadId;
+use crate::domain::DiscussionId;
 use crate::review::{Author, Session};
 use serde::Deserialize;
 
-pub fn build_review_prompt(s: &Session, threads: &[ThreadId], extra: &ExtraInstructions) -> String {
+pub fn build_review_prompt(s: &Session, discussions: &[DiscussionId], extra: &ExtraInstructions) -> String {
     let mut out = String::from("A human reviewing a code change left the comments below. Address all of them in one go.\n");
     out.push_str(&change_overview(s));
     out.push_str("\nComments:\n");
-    for id in threads {
-        let Ok(t) = s.thread(id) else { continue };
+    for id in discussions {
+        let Ok(t) = s.discussion(id) else { continue };
         out.push_str(&format!("\n### Comment {id}\n"));
         if let Some(a) = &t.anchor {
             out.push_str(&format!("On {} lines {}-{} ({}):\n```\n{}\n```\n", a.path, a.start, a.end, if a.side == crate::diff::Side::Old { "removed lines" } else { "current code" }, a.excerpt));
@@ -39,14 +39,16 @@ pub fn build_review_prompt(s: &Session, threads: &[ThreadId], extra: &ExtraInstr
         "\nFor each comment: if it asks for a change or points at a real problem, fix it by editing files in the working \
          tree (focused edits, nothing unrelated; never commit or change git state). If it is a question, answer it. \
          Then reply with ONLY a JSON object, one short reply per comment, in the reviewer's language:\n\
-         {\"replies\":[{\"thread\":\"t3\",\"reply\":\"Fixed: …\"}]}\n",
+         {\"replies\":[{\"discussion\":\"t3\",\"reply\":\"Fixed: …\"}]}\n",
     );
     out
 }
 
 #[derive(Deserialize)]
 pub struct Reply {
-    pub thread: String,
+    /// `thread` is accepted too: an AI may still use the older word.
+    #[serde(alias = "thread")]
+    pub discussion: String,
     pub reply: String,
 }
 
@@ -57,4 +59,15 @@ struct Replies {
 
 pub fn parse_review_replies(answer: &str) -> Option<Vec<Reply>> {
     serde_json::from_value::<Replies>(extract_object_with_key(answer, "replies")?).ok().map(|r| r.replies)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replies_name_their_discussion_or_its_older_name_thread() {
+        let r = parse_review_replies(r#"{"replies":[{"discussion":"t3","reply":"Fixed"},{"thread":"t4","reply":"No"}]}"#).unwrap();
+        assert_eq!(r.iter().map(|r| r.discussion.as_str()).collect::<Vec<_>>(), ["t3", "t4"]);
+    }
 }

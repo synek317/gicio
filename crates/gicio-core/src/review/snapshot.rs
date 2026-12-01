@@ -1,4 +1,4 @@
-use super::{Chunk, Mark, Message, Thread};
+use super::{Chunk, Discussion, Mark, Message};
 use crate::ai::AiBackend;
 use crate::diff::FileDiff;
 use crate::domain::{CommitId, GitRef, RepoRoot};
@@ -16,7 +16,7 @@ pub struct Snapshot {
     pub files: Vec<FileDiff>,
     pub chunks: Vec<Chunk>,
     pub marks: Vec<Mark>,
-    pub threads: Vec<Thread>,
+    pub discussions: Vec<Discussion>,
     pub chat: Vec<Message>,
     pub findings: Vec<super::Finding>,
     pub changes: Vec<super::AgentChange>,

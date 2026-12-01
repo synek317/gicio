@@ -28,7 +28,7 @@
       <button onclick={() => act(() => (app.reviewSettingsOpen = true))}>Review settings… <span class="muted">base, staging, AI, order</span></button>
       <button onclick={() => act(() => run(api.refresh()))}>Reload from disk <kbd>r</kbd></button>
       <hr />
-      <button onclick={() => act(startOver)}>Start over… <span class="muted">discard marks and conversations, back to the start screen</span></button>
+      <button onclick={() => act(startOver)}>Start over… <span class="muted">discard marks and discussions, back to the start screen</span></button>
       <button onclick={() => act(leaveReview)}>Open another repository…</button>
     </div>
   {/if}
