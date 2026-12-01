@@ -30,6 +30,7 @@ export const ACTIONS = [
   { id: 'toggleLeftPanel', label: 'Show / hide the left panel', keys: ['b', 'mod+b'] },
   { id: 'toggleRightPanel', label: 'Show / hide the right panel', keys: ['shift+b', 'mod+shift+b'] },
   { id: 'maximizePanel', label: 'Expand the focused panel (diff or discussions) to the whole window, or restore', keys: ['ctrl+shift+x', 'mod+shift+x'] },
+  { id: 'quickOpen', label: 'Go to file… (any file of the repository by name)', keys: ['mod+p', 'mod+t'] },
   { id: 'palette', label: 'All commands', keys: ['mod+k', 'mod+shift+p'] },
   { id: 'settings', label: 'Settings', keys: ['mod+,', 'shift+,'] },
   { id: 'help', label: 'Keyboard help', keys: ['?', 'f1'] },

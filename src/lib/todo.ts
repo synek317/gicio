@@ -20,13 +20,15 @@ export const TODO_KINDS: { kind: TodoKind; label: string }[] = [
 
 const openFinding = (f: Finding) => f.status === 'open' || f.status === 'fixing';
 const openRequirement = (r: Requirement) => needsWork(r) || r.status === 'implementing';
+const findingShown = (s: Snapshot, t: Discussion) => !!t.finding && s.findings.some((f) => f.id === t.finding!.id && openFinding(f));
 
 /** Everything waiting for a decision, in the order to go through it: what the AI changed first (it may
  *  settle the rest), then the discussions not resolved yet, then what reviews and the task check found. */
 export function todoItems(s: Snapshot): TodoItem[] {
   return [
     ...s.changes.filter((c) => c.status === 'pending').map((change): TodoItem => ({ kind: 'change', id: `change:${change.id}`, change })),
-    ...s.discussions.filter((t) => t.status !== 'resolved').map((discussion): TodoItem => ({ kind: 'discussion', id: `discussion:${discussion.id}`, discussion })),
+    // A finding's own discussion is in To do as that finding, with its actions.
+    ...s.discussions.filter((t) => t.status !== 'resolved' && !findingShown(s, t)).map((discussion): TodoItem => ({ kind: 'discussion', id: `discussion:${discussion.id}`, discussion })),
     ...s.findings
       .filter(openFinding)
       .toSorted((a, b) => a.path.localeCompare(b.path) || a.line - b.line)

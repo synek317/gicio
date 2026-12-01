@@ -15,17 +15,22 @@
   import ReplanDialog from './ReplanDialog.svelte';
   import DescriptionModal from './DescriptionModal.svelte';
   import { palette } from '../palette.svelte';
+  import QuickOpen from './QuickOpen.svelte';
+  import { quickOpen } from '../quick-open.svelte';
   import { keepHover, leaveCode, lspPromptShown } from '../lsp';
   import { renderMarkdown } from '../markdown';
   import { app } from '../state.svelte';
   import ContextMenu from './ContextMenu.svelte';
+  import FileMenu from './FileMenu.svelte';
+  import FilePathDialog from './FilePathDialog.svelte';
+  import { fileMenu } from '../file-menu.svelte';
   import NoticePopups from './NoticePopups.svelte';
   import { untrack } from 'svelte';
 
   /** A dialog opened (e.g. by a shortcut) closes the context menu, which would else sit over it. */
-  const dialogOpen = $derived(settings.open || storedSessions.open || !!app.blankPrompt || !!app.rename || lspPromptShown() || app.showFinish || app.reviewSettingsOpen || app.replanOpen || app.descriptionOpen || palette.open);
+  const dialogOpen = $derived(settings.open || storedSessions.open || !!app.blankPrompt || !!app.rename || lspPromptShown() || app.showFinish || app.reviewSettingsOpen || app.replanOpen || app.descriptionOpen || palette.open || quickOpen.open || !!fileMenu.dialog);
   $effect(() => {
-    if (dialogOpen) untrack(() => (app.menu = null));
+    if (dialogOpen) untrack(() => (app.menu = fileMenu.open = null));
   });
 </script>
 
@@ -42,6 +47,8 @@
 {/if}
 
 {#if app.menu}<ContextMenu />{/if}
+{#if fileMenu.open && app.snap}<FileMenu />{/if}
+{#if fileMenu.dialog && app.snap}<FilePathDialog />{/if}
 {#if activityLog.open}<ActivityLog />{/if}
 
 {#if settings.open}<SettingsModal />{/if}
@@ -54,5 +61,6 @@
 {#if app.replanOpen && app.snap}<ReplanDialog close={() => (app.replanOpen = false)} />{/if}
 {#if app.descriptionOpen && app.snap}<DescriptionModal />{/if}
 {#if palette.open && app.snap}<CommandPalette />{/if}
+{#if quickOpen.open && app.snap}<QuickOpen />{/if}
 
 <NoticePopups />

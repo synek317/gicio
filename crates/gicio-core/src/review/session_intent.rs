@@ -44,6 +44,7 @@ impl Session {
         if !same_text {
             self.state.intent_check = None;
             self.state.findings.retain(|f| f.source != FindingSource::Intent || f.status == FindingStatus::Fixing);
+            self.sync_finding_discussions();
             self.intent_error = None;
         }
         self.state.intent = intent;
@@ -79,7 +80,7 @@ impl Session {
         self.state.intent_check = Some(IntentCheck { requirements, signature });
         self.state.findings.retain(|f| f.source != FindingSource::Intent || f.status != FindingStatus::Open);
         let out_of_scope = raw.out_of_scope.into_iter().filter(|f| self.add_raw_finding(FindingSource::Intent, f)).count();
-        self.touch();
+        self.sync_finding_discussions();
         IntentCheckCounts { requirements: counts, out_of_scope }
     }
 

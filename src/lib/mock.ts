@@ -2,6 +2,8 @@
 // Loads a snapshot dumped by `cargo run -p gicio-core --example cli -- <repo> <base> dump static/dev-fixture.json`.
 import { compileFind, matchRanges } from './find-query';
 import { keyOf } from './keys';
+import { mockFileOp } from './mock-files';
+import { mockRepoFiles } from './mock-repo-files';
 import type { FileHits, FileTexts, JobInfo, LineKey, LspStatus, Mark, MarkStatus, SearchQuery, SearchResults, Snapshot } from './types';
 
 interface Fixture { snapshot: Snapshot; texts: Record<string, FileTexts>; jobs?: JobInfo[] }
@@ -187,6 +189,15 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
     case 'set_discussion_status':
       s.discussions.find((t) => t.id === args.discussion)!.status = args.status;
       return bump();
+    case 'delete_discussion': {
+      const d = s.discussions.find((t) => t.id === args.discussion);
+      if (!d) throw new Error('no such discussion');
+      if (d.busy) throw new Error('AI is still working on this discussion');
+      if (d.finding) for (const f of s.findings.filter((f) => f.id === d.finding!.id && f.status === 'open')) f.status = 'dismissed';
+      for (const c of s.changes.filter((c) => c.discussion === d.id)) c.discussion = null;
+      s.discussions = s.discussions.filter((t) => t !== d);
+      return bump();
+    }
     case 'plan_ai':
     case 'replan_ai':
       // Pretend the AI found two features, the first one in two steps.
@@ -214,10 +225,12 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
       return [{ ...f, status: 'modified', hunks: [{ ...h, lines: [{ kind: 'removed', oldNo: 4, newNo: null, text: 'use std::fmt;' }, ...h.lines.slice(0, 6)] }] }];
     }
     case 'accept_change':
-    case 'reject_change': {
+    case 'reject_change':
+    case 'dismiss_change': {
       const c = s.changes.find((c) => c.id === args.id)!;
-      c.status = cmd === 'accept_change' ? 'accepted' : 'rejected';
-      return cmd === 'accept_change' ? bump() : [bump(), []];
+      if (c.status !== 'pending') throw new Error(`this AI change was already ${c.status}`);
+      c.status = cmd === 'accept_change' ? 'accepted' : cmd === 'reject_change' ? 'rejected' : 'dismissed';
+      return cmd === 'reject_change' ? [bump(), []] : bump();
     }
     case 'answer_comments':
       for (const t of s.discussions.filter((t) => t.status === 'open' && t.messages.findLast((m: any) => m.kind === 'text')?.author.kind === 'human')) {
@@ -295,6 +308,12 @@ export async function mockInvoke(cmd: string, args: Record<string, any> = {}): P
     case 'save_file':
       fx.texts[args.path] = { ...fx.texts[args.path], new: args.text };
       return bump();
+    case 'rename_file':
+    case 'duplicate_file':
+    case 'delete_file':
+      return mockFileOp(fx, s, cmd, args);
+    case 'repo_files':
+      return mockRepoFiles(s, fx.texts);
     case 'search_project':
       return mockSearch(fx, s.repo, args.query as SearchQuery);
     default:

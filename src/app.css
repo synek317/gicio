@@ -232,7 +232,8 @@ aside.panel-hidden { display: none; }
 
 /* The discussion picked in the strip. */
 .discussion { display: flex; flex-direction: column; gap: 6px; }
-.disc-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* Stays at the top of the panel while the messages scroll (the body has 8px of padding). */
+.disc-head { display: flex; align-items: center; gap: 6px; min-width: 0; position: sticky; top: -8px; z-index: 2; margin: -8px -8px 0; padding: 8px; background: var(--bg); border-bottom: 1px solid var(--border); }
 .disc-head .anchor { flex: 0 1 auto; min-width: 0; white-space: nowrap; }
 .disc-head .badge { flex: none; }
 .resolved-end { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px dashed var(--ok); border-radius: 8px; color: var(--ok); font-size: 12px; font-weight: 600; }
@@ -374,6 +375,9 @@ button.toggle-head { background: none; border: none; padding: 0; margin-top: 14p
 .menu button:hover:not(:disabled) { background: var(--sel); }
 .menu hr { border: none; border-top: 1px solid var(--border); margin: 3px 0; }
 .menu-note { padding: 2px 10px; }
+.file-menu .menu-note { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu button.danger-item { color: var(--err); }
+button.danger-text { color: var(--err); }
 .file-block { overflow: visible; }
 .file-head { position: sticky; top: var(--head-h, 0px); z-index: 4; border-radius: 8px 8px 0 0; }
 button.primary-soft { border-color: var(--ok); color: var(--ok); }
@@ -582,6 +586,8 @@ button.resolve { border-color: var(--ok); color: var(--ok); }
 .todo-hint { flex: 1 1 180px; }
 .change-links { margin-top: 6px; flex-wrap: wrap; }
 .change-empty { padding: 6px 10px; margin: 0; }
+.change-tabs { gap: 6px; margin: 6px 0; flex-wrap: wrap; }
+.change-busy { margin: 4px 0; display: flex; align-items: center; gap: 6px; }
 
 /* find bar (⌘F) over the main view */
 .find-bar { grid-area: 2 / 2; align-self: start; justify-self: end; z-index: 30; margin: 8px 22px 0 0; display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, .18); }

@@ -10,6 +10,8 @@ pub enum ChangeStatus {
     Accepted,
     /// Undone; its files were put back as they were before.
     Rejected,
+    /// Left as it is: out of To do, the code stays, its lines are reviewed like any other.
+    Dismissed,
 }
 
 /// What one AI job (or tool) changed in the working tree: snapshots of the whole tree before and after.

@@ -7,6 +7,7 @@
   import { currentChunkId } from '../actions';
   import { closeSource } from '../nav';
   import { api } from '../api';
+  import { copyText } from '../clipboard';
   import { lspExtensions } from '../cm-lsp';
   import { cmFindTarget, findExtensions } from '../cm-find';
   import { setFindTarget } from '../find.svelte';
@@ -37,11 +38,13 @@
     }
   }
 
-  /** Selects line `n`, or `length` characters of it from `column` (a search match). */
+  /** Puts the cursor at the start of line `n` (its text, after the indentation), or selects `length`
+   *  characters of it from `column` (a search match). Not the whole line: typing would replace it. */
   function jumpTo(v: EditorView, n: number, column: number | null, length: number) {
     const l = v.state.doc.line(Math.max(1, Math.min(n, v.state.doc.lines)));
-    const from = column != null && length ? Math.min(l.from + column, l.to) : l.from;
-    const to = column != null && length ? Math.min(from + length, l.to) : l.to;
+    const indent = l.text.length - l.text.trimStart().length;
+    const from = column != null && length ? Math.min(l.from + column, l.to) : l.from + indent;
+    const to = column != null && length ? Math.min(from + length, l.to) : from;
     v.dispatch({ selection: { anchor: from, head: to }, effects: EditorView.scrollIntoView(from, { y: 'center' }) });
   }
 
@@ -99,6 +102,8 @@
   <header class="chunk-head row">
     <button class="close-source" onclick={closeSource} title="Close the file and go back to the diff (Esc)">← Back to the diff</button>
     <h1 class="mono">{title}</h1>
+    {#if repoPath}<button class="ghost small" onclick={() => copyText(repoPath, 'Relative path')} title="Copy the path relative to the repository">⧉ Path</button>{/if}
+    <button class="ghost small" onclick={() => copyText(absPath, 'Full path')} title="Copy the full path">⧉ Full path</button>
     {#if !editable}<span class="badge">outside repo · read only</span>{/if}
     {#if app.editorDirty}<span class="muted">● unsaved</span>{/if}
     <span class="spacer"></span>

@@ -26,6 +26,9 @@ async function editorTheme(def: ThemeDef): Promise<Extension> {
         '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--fg) 5%, transparent)' },
         '.cm-activeLineGutter': { backgroundColor: 'var(--bg3)', color: 'var(--fg)' },
         '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': { backgroundColor: 'var(--sel)' },
+        // The selection goes over the code, not under it: line backgrounds (added lines in the
+        // in-place editor, find matches) are opaque in some themes and hid it. It lets clicks through.
+        '.cm-selectionLayer': { zIndex: '1 !important', pointerEvents: 'none' },
         '.cm-matchingBracket': { backgroundColor: 'var(--bg3)', outline: '1px solid var(--border)' },
         '.cm-panels': { backgroundColor: 'var(--bg2)', color: 'var(--fg)' },
         '.cm-tooltip': { backgroundColor: 'var(--bg)', color: 'var(--fg)', border: '1px solid var(--border)' },

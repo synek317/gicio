@@ -2,6 +2,7 @@ use crate::ai::AiConversation;
 use crate::diff::Side;
 use crate::domain::{ChangeId, ChunkId, DiscussionId, FilePath};
 use crate::pull_request::comments::{RemoteNoteId, RemoteThread};
+use super::FindingLink;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -88,6 +89,10 @@ pub struct Discussion {
     /// The AI CLI conversation that answered here, for follow-ups to continue.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ai: Option<AiConversation>,
+    /// The finding (of an AI review, a linter, one of the reviewer's commands) this discussion was
+    /// started for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finding: Option<FindingLink>,
 }
 
 impl Discussion {
@@ -103,7 +108,7 @@ mod tests {
     use super::*;
 
     fn discussion(messages: Vec<Message>) -> Discussion {
-        Discussion { id: DiscussionId::from_raw("t1"), chunk: None, anchor: None, status: DiscussionStatus::Open, allow_edits: true, messages, busy: false, remote: None, ai: None }
+        Discussion { id: DiscussionId::from_raw("t1"), chunk: None, anchor: None, status: DiscussionStatus::Open, allow_edits: true, messages, busy: false, remote: None, ai: None, finding: None }
     }
 
     fn text(author: Author) -> Message {

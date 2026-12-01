@@ -22,7 +22,7 @@ impl Session {
     pub fn add_ai_findings(&mut self, raw: Vec<RawFinding>, paths: &HashSet<FilePath>) -> usize {
         self.state.findings.retain(|f| !(f.source == FindingSource::Ai && f.status == FindingStatus::Open && paths.contains(&f.path)));
         let n = raw.iter().filter(|r| self.add_raw_finding(FindingSource::Ai, r)).count();
-        self.touch();
+        self.sync_finding_discussions();
         n
     }
 
@@ -82,14 +82,16 @@ impl Session {
             });
             n += 1;
         }
-        self.touch();
+        self.sync_finding_discussions();
         n
     }
 
+    /// Sets the findings' status; their discussions follow (see `follow_finding_status`).
     pub fn set_finding_status(&mut self, ids: &[FindingId], status: FindingStatus) {
         for f in self.state.findings.iter_mut().filter(|f| ids.contains(&f.id)) {
             f.status = status;
         }
+        self.follow_finding_status(&ids.iter().cloned().collect(), status);
         self.touch();
     }
 

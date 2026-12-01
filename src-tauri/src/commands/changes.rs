@@ -48,3 +48,16 @@ pub async fn reject_change(app: AppHandle, id: ChangeId) -> Result<(Snapshot, Ve
     })
     .await
 }
+
+/// Leaves an AI change as it is: out of To do, the code stays, its lines are reviewed like the rest.
+#[tauri::command]
+pub async fn dismiss_change(app: AppHandle, id: ChangeId) -> Result<Snapshot, CommandError> {
+    off_main(&app, move |app, state| {
+        let mut s = state.session()?;
+        s.dismiss_change(&id).map_err(err)?;
+        let files = s.change_files(&id);
+        note(&mut s, &id, format!("You left the changes in {files} as they are, to review like the rest."));
+        Ok(publish(app, &s))
+    })
+    .await
+}

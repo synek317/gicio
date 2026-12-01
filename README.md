@@ -145,7 +145,9 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
 - Per-line marks: click the gutter dot to toggle a line. Point at a block of changed lines and a
   "✓ block · N lines" button shows on it, to accept the whole block (and "↺ block" to take it back). Drag in the gutter to select a range, then accept it, put it off
   for later, reset it or start a discussion about it (keyboard, or the ✓ ⏸ • buttons and the box next to the
-  selection).
+  selection). Text selected with the mouse counts as its whole lines: right-click it for **New discussion**,
+  **✓ Accept**, **⏸ Later**, **Back to pending** or **↺ Unaccept** of those lines, or press `a` / `d` /
+  `u` / `c`.
 - Accept whole code items at once: a "✓ fn new", "✓ struct Store", "✓ impl …", "✓ use ×4",
   "✓ thread_local!" (in C#: "✓ class Order", "✓ method GetAsync", "✓ property Name", "✓ using ×3")
   button shows on each changed item's first line while the pointer is on it (also in the right-click
@@ -158,7 +160,9 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
   the box of the discussions panel. The review counts as finished only when To do is empty.
 - File tree with per-file and per-folder progress. Files of the current step are marked, files currently
   on screen are highlighted, and the file under your pointer is highlighted more subtly. The selected
-  step also lists its files right under it in the step list.
+  step also lists its files right under it in the step list. Right-click a file or folder (or a file's
+  bar in the diff) to accept it, put it off, take its marks back, AI review it, open it in the editor,
+  copy its path, rename, duplicate or delete it.
 - Sticky file bar while scrolling, with one-click "Accept file" / "Accept this part". Accepted files
   collapse (`x` folds or unfolds the current one), and anything accepted can be taken back
   ("↺ Unaccept" on a hunk or file, and in the step's menu in the step list). Jump between files with `f` /
@@ -185,6 +189,11 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
   with its shortcut: the review as a whole (**Start over**, which discards the review's progress and
   goes back to the start screen with its choices filled in; **Export**; **Open another
   repository**; **Re-plan remaining steps**), AI reviews, the project tools, and every keyboard action.
+- **Go to file** (⌘P or ⌘T; Ctrl on Windows and Linux): any file of the repository by a few letters of
+  its name or path, the files of the change first. With nothing typed it lists the files shown
+  lately, the previous one selected, so ⌘P ↵ goes back and forth. A file of the change opens on its
+  diff, any other in the editor (⌘↵ opens a changed file in the editor too); `name:42` goes to line
+  42, and typing `>` switches to the command palette.
 - The status bar shows the progress (accepted, put off, pending lines), the language server's state
   (click it to install a missing one), one AI button (the AI in use with its model and reasoning, or
   what it is working on; it opens what the AI is doing and has done, the number of project
@@ -211,7 +220,11 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
   number marks its lines in the gutter, and hovering a tab says what it is about. The strip holds
   **Δ**, the **whole change** (`t`), with a one-click **summary** of the change (what it does, how,
   risks, and where to look closely) and the discussion about the change as a whole; the **open**
-  discussions; **+** for a new one; and, folded at the bottom, the **closed** (resolved) ones.
+  discussions; **+** for a new one; and, folded at the bottom, the **closed** (resolved) ones. The
+  discussion's header stays at the top while its messages scroll, with **Resolve** (or **Reopen**) and
+  **Delete**, for a discussion that leads nowhere; To do has the same buttons. Deleting the discussion
+  of a finding dismisses the finding; one read from a pull or merge request does not come back when its
+  comments are synced again.
 - The panel has one box to write in, at its bottom, and it writes to what the panel shows: a reply in
   the picked discussion (in a resolved one, the reply reopens it), or a new discussion about the
   focused hunk, the step on screen or the whole change. Selected lines have their own box, next to
@@ -236,7 +249,8 @@ Nothing is committed unless you say so. The AI only edits your working tree, and
   `dotnet format`) is recorded as a snapshot of the working tree before and after it. "Show changes"
   under its note, or its entry in To do, shows only what that job changed.
   **Accept** keeps it and counts the lines it wrote as reviewed; **Reject** puts its files back as they
-  were before it (files you edited again since are left alone).
+  were before it (files you edited again since are left alone); **Dismiss**, for an old change, takes it
+  off To do and leaves the code as it is, its lines reviewed like the rest.
 - Live **AI activity** in the status bar and under each discussion: what the AI is doing (files
   read, edits, commands), with **Stop**.
 - Backends: Claude Code (`claude -p`), OpenAI Codex (`codex exec`), GitHub Copilot CLI (`copilot -p`),

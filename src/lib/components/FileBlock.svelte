@@ -1,5 +1,7 @@
 <script lang="ts">
   import { editFile, markKeys } from '../actions';
+  import { copyText } from '../clipboard';
+  import { openFileMenu } from '../file-menu.svelte';
   import { blockKey, setCollapsed, showNextFile } from '../files-nav';
   import { changedKeys } from '../keys';
   import { hunksProgress } from '../progress';
@@ -40,11 +42,13 @@
 </script>
 
 <div class="file-block" class:collapsed class:done bind:this={block} data-path={path}>
-  <header class="file-head">
+  <!-- svelte-ignore a11y_no_static_element_interactions (right-click: the same menu as the file list) -->
+  <header class="file-head" oncontextmenu={(e) => openFileMenu(e, path, !!file && file.status !== 'deleted')}>
     <button class="ghost chevron" onclick={() => setCollapsed(path, !collapsed)} title="Collapse / expand (x)">{collapsed ? '▸' : '▾'}</button>
     <span class="status s-{file?.status}">{file?.status}</span>
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <span class="path" onclick={() => setCollapsed(path, !collapsed)}>{#if file?.oldPath}<span class="muted">{file.oldPath} → </span>{/if}{path}</span>
+    <button class="ghost small copy-path" onclick={() => copyText(path, 'Relative path')} title="Copy the path relative to the repository">⧉</button>
     <span class="prog">{#if done}✓ {/if}{prog.accepted + prog.deferred}/{prog.total}{#if !whole} <span class="muted">· {fileTotal} in file</span>{/if}</span>
     {#if done}<span class="stamp">Done</span>{/if}
     <span class="spacer"></span>

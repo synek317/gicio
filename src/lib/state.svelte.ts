@@ -5,6 +5,7 @@ import { hunksProgress, progressState, type Progress, type ProgressState } from 
 import { withDiscussions } from './step-state';
 import { sliceHunk } from './slice';
 import { todoItems, type TodoKind } from './todo';
+import type { TextLines } from './text-selection';
 import type { Finding, AnchorInput, Chunk, FileDiff, Hunk, JobInfo, LspStatus, MarkStatus, Note, Snapshot, SourceLocation, Discussion } from './types';
 
 export type View =
@@ -18,7 +19,8 @@ export type View =
   | { kind: 'change'; id: string };
 export interface HistoryEntry { view: View; scroll: number }
 export interface HoverInfo { x: number; y: number; text: string }
-export interface ContextMenu { x: number; y: number; path: string; side: 'old' | 'new'; line: number; character: number }
+/** `text`: the text selected in the diff when the click was on it, taken as whole lines. */
+export interface ContextMenu { x: number; y: number; path: string; side: 'old' | 'new'; line: number; character: number; text: TextLines | null }
 
 /** All UI state; the backend snapshot is the source of truth for review data. */
 class AppState {
@@ -44,8 +46,9 @@ class AppState {
   /** Which discussion history the panel shows: what is on screen (the step) or the whole change. */
   convScope = $state<'here' | 'whole'>('here');
   /** Hunk (view id) being edited in place; the editor opens at `line` (new side), which was `offset`
-   *  pixels below the top of the diff scroller, so the code stays where it was on screen. */
-  editing = $state<{ hunk: string; line: number | null; offset: number | null } | null>(null);
+   *  pixels below the top of the diff scroller, so the code stays where it was on screen.
+   *  `change`: a hunk of that AI change, edited in its own view (see `change-edit.svelte.ts`). */
+  editing = $state<{ hunk: string; line: number | null; offset: number | null; change?: string } | null>(null);
   sidebarTab = $state<'steps' | 'files' | 'search'>('steps');
   /** The description of the change and its check, in a window over the review. */
   descriptionOpen = $state(false);
@@ -215,7 +218,8 @@ class AppState {
     if (!this.view && s.chunks[0]) this.view = { kind: 'chunk', id: s.chunks[0].id };
     if (this.focusedHunk && !this.viewHunkMap.has(this.focusedHunk)) this.focusedHunk = null;
     // The code under an in-place editor changed (an edit elsewhere, the AI): its region is gone.
-    if (this.editing && !this.viewHunkMap.has(this.editing.hunk)) {
+    // An AI change's own view keeps its editor: saving checks the code did not change meanwhile.
+    if (this.editing && !this.editing.change && !this.viewHunkMap.has(this.editing.hunk)) {
       this.editing = null;
       this.editorDirty = false;
     }

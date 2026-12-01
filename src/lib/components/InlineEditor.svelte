@@ -17,8 +17,10 @@
 
   /** Edits the lines a hunk shows (its new side plus any extra context) right in the diff. It shows
    *  the same diff while you type: removed lines inline, added and changed text highlighted.
-   *  The region is fixed when editing starts; snapshots arriving meanwhile do not move it. */
-  let { hunk }: { hunk: Hunk } = $props();
+   *  The region is fixed when editing starts; snapshots arriving meanwhile do not move it.
+   *  `reviewOld`: the removed lines are from the review's base (not so in an AI change's own view),
+   *  so its text gives their colours the right start. */
+  let { hunk, reviewOld = true }: { hunk: Hunk; reviewOld?: boolean } = $props();
 
   const { path, from, to, original, oldFrom } = untrack(() => {
     const news = hunk.lines.map((l) => l.newNo).filter((n): n is number => n != null);
@@ -100,7 +102,7 @@
               EditorView.lineWrapping,
               ...languageFor(path),
               syntaxColors(path, above(text, from)),
-              syntaxColorsInDeletions(path, above(untrack(() => texts.entries[path]?.texts?.old), oldFrom)),
+              syntaxColorsInDeletions(path, reviewOld ? above(untrack(() => texts.entries[path]?.texts?.old), oldFrom) : ''),
               themed.extension(theme.current),
               keymap.of([
                 { key: 'Mod-s', preventDefault: true, run: () => (save(), true) },

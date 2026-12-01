@@ -13,7 +13,8 @@ impl Session {
     /// Adds what is new on the forge: new discussions become discussions, new comments messages of
     /// theirs. A resolved discussion with a new comment opens again. Returns how many comments are new.
     pub fn merge_remote(&mut self, discussions: Vec<RemoteDiscussion>) -> usize {
-        let mut known: HashSet<RemoteNoteId> = self.state.discussions.iter().flat_map(|t| t.messages.iter().filter_map(|m| m.remote)).collect();
+        // Comments of discussions deleted here count as known: they stay deleted.
+        let mut known: HashSet<RemoteNoteId> = self.state.discussions.iter().flat_map(|t| t.messages.iter().filter_map(|m| m.remote)).chain(self.state.forgotten_remote_notes.iter().copied()).collect();
         let mut added = 0;
         for d in discussions {
             let messages: Vec<Message> = d
@@ -39,7 +40,7 @@ impl Session {
             });
             let id = self.state.next_discussion_id();
             let status = if d.resolved { DiscussionStatus::Resolved } else { DiscussionStatus::Open };
-            self.state.discussions.push(Discussion { id, chunk: None, anchor, status, allow_edits: true, messages, busy: false, remote: Some(d.thread), ai: None });
+            self.state.discussions.push(Discussion { id, chunk: None, anchor, status, allow_edits: true, messages, busy: false, remote: Some(d.thread), ai: None, finding: None });
         }
         if added > 0 {
             // Forge lines count in the request's commits; local edits may have moved the code.

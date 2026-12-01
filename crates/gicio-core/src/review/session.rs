@@ -102,6 +102,10 @@ impl Session {
         }
         session.sync_commit_intent();
         session.reopen_interrupted_requirements();
+        // Findings of reviews kept before every finding had a discussion get theirs now.
+        if session.state.findings.iter().any(|f| matches!(f.status, super::FindingStatus::Open | super::FindingStatus::Fixing)) {
+            session.sync_finding_discussions();
+        }
         if stage_mode == StageMode::Index {
             if !was_staging {
                 git::unstage_all(&session.state.repo)?;
@@ -499,7 +503,7 @@ impl Session {
 
     pub fn create_discussion(&mut self, chunk: Option<ChunkId>, anchor: Option<Anchor>, allow_edits: bool) -> DiscussionId {
         let id = self.state.next_discussion_id();
-        self.state.discussions.push(Discussion { id: id.clone(), chunk, anchor, status: DiscussionStatus::Open, allow_edits, messages: Vec::new(), busy: false, remote: None, ai: None });
+        self.state.discussions.push(Discussion { id: id.clone(), chunk, anchor, status: DiscussionStatus::Open, allow_edits, messages: Vec::new(), busy: false, remote: None, ai: None, finding: None });
         self.touch();
         id
     }

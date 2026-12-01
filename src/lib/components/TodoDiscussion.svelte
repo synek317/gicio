@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { revealDiscussion, run } from '../actions';
-  import { api } from '../api';
+  import { revealDiscussion } from '../actions';
+  import { deleteDiscussion, resolveDiscussion } from '../discussion-actions';
   import { awaitsAnswer } from '../awaits-answer';
   import { app } from '../state.svelte';
   import { discussionWhere } from '../discussion-where';
@@ -25,6 +25,7 @@
   <p class="small todo-text">{question.slice(0, 220)}{#if question.length > 220}…{/if}</p>
   <div class="row">
     <button class="small" onclick={() => revealDiscussion(t)}>Open</button>
-    <button class="small resolve" onclick={() => run(api.setDiscussionStatus(t.id, 'resolved'))} title="Mark as done">✓ Resolve</button>
+    <button class="small resolve" onclick={() => resolveDiscussion(t)} title="Mark as done">✓ Resolve</button>
+    <button class="small ghost danger-text" disabled={t.busy} onclick={() => deleteDiscussion(t)} title="Delete it with all its messages, e.g. an old comment that leads nowhere">Delete</button>
   </div>
 </div>

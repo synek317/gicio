@@ -20,3 +20,9 @@ export async function rejectChange(id: string) {
     app.fail(e);
   }
 }
+
+/** Leaves an AI change as it is, without keeping or undoing it as a whole: it leaves To do, the code
+ *  stays and its lines are reviewed like the rest. For an old change, edited since or no longer wanted. */
+export async function dismissChange(id: string) {
+  if (await run(api.dismissChange(id))) app.toast('Left as it is. Its lines are reviewed like the rest.');
+}

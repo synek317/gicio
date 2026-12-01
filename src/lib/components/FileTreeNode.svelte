@@ -1,5 +1,6 @@
 <script lang="ts">
   import { go, markKeys } from '../actions';
+  import { openFileMenu } from '../file-menu.svelte';
   import { changedKeys } from '../keys';
   import { hunksProgress, progressState } from '../progress';
   import { progressIcons, progressTooltip } from '../progress-icon';
@@ -32,7 +33,8 @@
 </script>
 
 <li class="tnode {st}">
-  <div class="trow" bind:this={row} class:active class:onscreen={onScreen} class:hovered class:instep={inStep} title={inStep && file ? 'Part of the current step' : undefined} style="padding-left:{depth * 12 + 4}px">
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="trow" bind:this={row} oncontextmenu={(e) => openFileMenu(e, node.path, !!file && file.status !== 'deleted')} class:active class:onscreen={onScreen} class:hovered class:instep={inStep} title={inStep && file ? 'Part of the current step' : undefined} style="padding-left:{depth * 12 + 4}px">
     {#if file}
       <button class="tname" onclick={() => go({ kind: 'file', path: file.path })} title={file.path}>
         <span class="qicon" title={progressTooltip(st, p)}>{progressIcons[st]}</span>

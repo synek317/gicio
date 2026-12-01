@@ -36,6 +36,9 @@ export const api = {
   undo: () => call<Snapshot>('undo'),
   resetReview: () => call<Snapshot>('reset_review'),
   saveFile: (path: string, text: string, after: string | null) => call<Snapshot>('save_file', { path, text, after }),
+  renameFile: (from: string, to: string, after: string | null) => call<Snapshot>('rename_file', { from, to, after }),
+  duplicateFile: (from: string, to: string, after: string | null) => call<Snapshot>('duplicate_file', { from, to, after }),
+  deleteFile: (path: string, after: string | null) => call<Snapshot>('delete_file', { path, after }),
   planAi: (steps: StepCount) => call<Snapshot>('plan_ai', { steps }),
   replanAi: (steps: StepCount) => call<Snapshot>('replan_ai', { steps }),
   createDiscussion: (chunk: string | null, anchor: AnchorInput | null, allowEdits: boolean) => call<string>('create_discussion', { chunk, anchor, allowEdits }),
@@ -81,7 +84,9 @@ export const api = {
   changeDiff: (id: string) => call<FileDiff[]>('change_diff', { id }),
   acceptChange: (id: string) => call<Snapshot>('accept_change', { id }),
   rejectChange: (id: string) => call<[Snapshot, string[]]>('reject_change', { id }),
+  dismissChange: (id: string) => call<Snapshot>('dismiss_change', { id }),
   setDiscussionStatus: (discussion: string, status: DiscussionStatus) => call<Snapshot>('set_discussion_status', { discussion, status }),
+  deleteDiscussion: (discussion: string) => call<Snapshot>('delete_discussion', { discussion }),
   lspStatus: () => call<LspStatus>('lsp_status'),
   lspInstall: () => call<null>('lsp_install'),
   lspRestart: () => call<null>('lsp_restart'),
@@ -89,6 +94,8 @@ export const api = {
   lspDefinition: (path: string, line: number, character: number) => call<SourceLocation[]>('lsp_definition', { path, line, character }),
   lspReferences: (path: string, line: number, character: number) => call<SourceLocation[]>('lsp_references', { path, line, character }),
   searchProject: (query: SearchQuery) => call<SearchResults>('search_project', { query }),
+  /** Every file of the repository git lists (tracked and untracked, not ignored), repo-relative. */
+  repoFiles: () => call<string[]>('repo_files'),
 };
 
 export function onSession(cb: (s: Snapshot) => void): () => void {

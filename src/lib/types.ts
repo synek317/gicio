@@ -23,12 +23,14 @@ export type Author = { kind: 'human' } | { kind: 'ai'; backend: string } | { kin
 /** `change`: for a "code changed" note, the AI change it reports. */
 /** `remote`: the comment it is on the pull or merge request (read from there or posted). */
 export interface Message { author: Author; kind: 'text' | 'error' | 'codeChanged'; body: string; at: number; change?: string; remote?: number }
-export type ChangeStatus = 'pending' | 'accepted' | 'rejected';
+/** `dismissed`: left as it is; the code stays and its lines are reviewed like the rest. */
+export type ChangeStatus = 'pending' | 'accepted' | 'rejected' | 'dismissed';
 /** What one AI job (or tool) changed in the working tree, to look at and keep or undo. */
 export interface AgentChange { id: string; title: string; by: string; discussion: string | null; files: string[]; status: ChangeStatus }
 /** Which discussion on the pull or merge request a discussion is. */
 export type RemoteThread = { kind: 'gitHubReview'; root: number } | { kind: 'gitHubConversation' } | { kind: 'gitLabDiscussion'; id: string };
-export interface Discussion { id: string; chunk: string | null; anchor: Anchor | null; status: DiscussionStatus; allowEdits: boolean; messages: Message[]; busy: boolean; remote?: RemoteThread }
+/** `finding`: the finding (AI review, linter, command) this discussion was started for. */
+export interface Discussion { id: string; chunk: string | null; anchor: Anchor | null; status: DiscussionStatus; allowEdits: boolean; messages: Message[]; busy: boolean; remote?: RemoteThread; finding?: { id: string; key: string } }
 
 /** `none`: the review runs without AI. */
 export type BackendKind = 'claude' | 'codex' | 'copilot' | 'custom' | 'none';

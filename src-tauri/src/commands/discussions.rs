@@ -48,7 +48,18 @@ pub async fn create_discussion(app: AppHandle, chunk: Option<ChunkId>, anchor: O
 pub async fn set_discussion_status(app: AppHandle, discussion: DiscussionId, status: DiscussionStatus) -> Result<Snapshot, CommandError> {
     off_main(&app, move |app, state| {
         let mut s = state.session()?;
-        s.discussion_mut(&discussion).map_err(err)?.status = status;
+        s.set_discussion_status(&discussion, status).map_err(err)?;
+        Ok(publish(app, &s))
+    })
+    .await
+}
+
+/// Deletes a discussion (not one the AI is working on); see `Session::delete_discussion`.
+#[tauri::command]
+pub async fn delete_discussion(app: AppHandle, discussion: DiscussionId) -> Result<Snapshot, CommandError> {
+    off_main(&app, move |app, state| {
+        let mut s = state.session()?;
+        s.delete_discussion(&discussion).map_err(err)?;
         Ok(publish(app, &s))
     })
     .await
@@ -63,8 +74,8 @@ pub async fn send_message(app: AppHandle, discussion: DiscussionId, body: String
             let mut s = state.session()?;
             s.ensure_not_busy(&discussion).map_err(err)?;
             s.push_message(&discussion, Message::new(Author::Human, MessageKind::Text, body.trim())).map_err(err)?;
+            s.set_discussion_status(&discussion, DiscussionStatus::Open).map_err(err)?;
             let t = s.discussion_mut(&discussion).map_err(err)?;
-            t.status = DiscussionStatus::Open;
             if let Some(a) = allow_edits {
                 t.allow_edits = a;
             }

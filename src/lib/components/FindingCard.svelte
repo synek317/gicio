@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { revealLine, run } from '../actions';
+  import { revealDiscussion, revealLine, run } from '../actions';
   import { api } from '../api';
   import { renderMarkdown } from '../markdown';
   import { applySuggestion } from '../review-actions';
@@ -16,7 +16,11 @@
   /** Code the AI proposes for these lines, applied with one click while they are unchanged. */
   const suggested = $derived(f.suggestion != null && f.side === 'new' && f.status === 'open' && !f.outdated);
 
+  /** The discussion the finding started. */
+  const discussion = $derived(app.snap?.discussions.find((d) => d.finding?.id === f.id));
+
   function discuss() {
+    if (discussion) return revealDiscussion(discussion);
     app.composer = { anchor: { path: f.path, side: f.side, start: f.line, end: Math.max(f.line, f.endLine) }, chunk: app.view?.kind === 'chunk' ? app.view.id : null };
     app.composerDraft = `${f.title}${f.detail ? `\n\n${f.detail}` : ''}`;
     showPanel('right');
@@ -51,7 +55,7 @@
     <div class="row">
       {#if suggested}<button class="small primary" onclick={() => applySuggestion(f)} title="Write the suggested code over these lines; like your own edit, it counts as accepted">Apply suggestion</button>{/if}
       {#if app.aiOn}<button class="small" class:primary={!suggested} onclick={() => run(api.fixFindings([f.id]))} title={beyondTask ? 'Queue an AI job to undo this change; what it does lands as a step at the end of the queue' : 'Queue an AI fix; the change lands as a step at the end of the queue'}>{beyondTask ? 'Undo it' : 'Fix'}</button>{/if}
-      <button class="small" onclick={discuss}>Discuss</button>
+      <button class="small" onclick={discuss} title={discussion ? 'Open the discussion of this finding' : 'Start a discussion about these lines'}>{discussion ? `Discussion #${app.discussionNo.get(discussion.id) ?? ''}` : 'Discuss'}</button>
       <button class="small ghost" onclick={() => run(api.setFindingsStatus([f.id], 'dismissed'))}>Dismiss</button>
     </div>
   {:else if f.status === 'dismissed' || f.status === 'fixed'}

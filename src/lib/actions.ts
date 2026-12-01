@@ -5,7 +5,7 @@ import { changedKeys, parseKey } from './keys';
 import { hunkProgress } from './progress';
 import { go, leaveEditor, leaveReview } from './nav';
 import { draftOf, stashStartDraft } from './start-draft';
-import { scrollToLine, scrollToRows } from './scroll';
+import { scrollToRows } from './scroll';
 import { anchorRows, nearestHunk, stepOfAnchor } from './discussion-place';
 import { blockKey, setCollapsed } from './files-nav';
 import { afterAccept } from './blank-lines';
@@ -14,6 +14,7 @@ import { previewOff } from './preview';
 import { retryKind } from './retry';
 import { autoPostComment } from './auto-post-comment';
 import { requestKind } from './request-kind';
+import { adoptTextLines, selectedTextLines } from './text-selection';
 export { scrollToLine } from './scroll';
 import { app } from './state.svelte';
 import type { AnchorInput, Hunk, MarkStatus, SendMode, Snapshot, StepCount } from './types';
@@ -30,8 +31,12 @@ export async function run(p: Promise<Snapshot>): Promise<boolean> {
 
 export { back, forward, go } from './nav';
 
+/** What the mark keys act on: the selected lines, else the lines of the text selected in the diff
+ *  (whole, as if selected in the gutter), else the focused hunk. */
 function targetKeys(): string[] {
   if (app.selection.length) return app.selection;
+  const text = selectedTextLines();
+  if (text && adoptTextLines(text)) return app.selection;
   const h = app.focusedHunk ? app.viewHunkMap.get(app.focusedHunk) : undefined;
   return h ? changedKeys(h) : [];
 }
@@ -149,6 +154,9 @@ export const stepOnScreen = () => (app.view?.kind === 'chunk' ? app.view.id : nu
 /** A new discussion: about the selected lines in the box next to them; else, in the box of the
  *  discussions panel, about the focused hunk, else the current step, else the whole change. */
 export function openComposer(anchored = true) {
+  // Selected text counts as its whole lines selected; with no changed line, the panel's box takes it.
+  const text = anchored && !app.selection.length ? selectedTextLines() : null;
+  if (text && !adoptTextLines(text)) return composeAbout(text.anchor);
   // With lines selected, their own box (next to them) takes it.
   if (anchored && app.selection.length) {
     app.selectionFocus++;
@@ -157,10 +165,15 @@ export function openComposer(anchored = true) {
   const anchor = anchored ? currentAnchor() : null;
   const chunk = stepOnScreen();
   if (!anchor && !chunk) return focusChat();
+  composeAbout(anchor);
+}
+
+/** A new discussion about `anchor` (null: the step on screen), in the box of the discussions panel. */
+export function composeAbout(anchor: AnchorInput | null) {
   showPanel('right');
   app.convScope = 'here';
   app.activeDiscussion = null;
-  app.composer = { anchor, chunk };
+  app.composer = { anchor, chunk: stepOnScreen() };
 }
 
 /** Opens the discussion about the whole change. */
@@ -304,9 +317,9 @@ export function revealLine(path: string, side: 'old' | 'new', line: number) {
   const holds = (h: { path: string; lines: { oldNo: number | null; newNo: number | null }[] }) =>
     h.path === path && h.lines.some((l) => (side === 'old' ? l.oldNo : l.newNo) === line);
   const chunk = app.snap?.chunks.find((c) => app.chunkHunks(c).some(holds));
-  const here = app.viewHunks.some(holds);
-  if (!here) go(chunk ? { kind: 'chunk', id: chunk.id } : { kind: 'file', path });
-  setTimeout(() => scrollToLine(path, side, line), here ? 0 : 120);
+  if (!app.viewHunks.some(holds)) go(chunk ? { kind: 'chunk', id: chunk.id } : { kind: 'file', path });
+  // Waits until the line is drawn: a large step takes a while.
+  scrollToRows(path, [{ side, line }], null);
 }
 
 /** Lines the selection (or focused hunk) covers, for anchoring comments or an AI review. */

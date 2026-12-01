@@ -59,12 +59,21 @@ impl Session {
             .collect())
     }
 
+    /// The change, when the reviewer has not decided about it yet.
+    fn pending_change(&self, id: &ChangeId) -> Result<AgentChange> {
+        let c = self.change(id)?;
+        let done = match c.status {
+            ChangeStatus::Pending => return Ok(c.clone()),
+            ChangeStatus::Accepted => "accepted",
+            ChangeStatus::Rejected => "rejected",
+            ChangeStatus::Dismissed => "dismissed",
+        };
+        bail!("this AI change was already {done}")
+    }
+
     /// Keeps the change: the review lines it brought in count as reviewed.
     pub fn accept_change(&mut self, id: &ChangeId) -> Result<()> {
-        let c = self.change(id)?.clone();
-        if c.status != ChangeStatus::Pending {
-            bail!("this AI change was already {}", if c.status == ChangeStatus::Accepted { "accepted" } else { "rejected" });
-        }
+        let c = self.pending_change(id)?;
         let mut mine = Vec::new();
         for path in &c.files {
             let Some(file) = self.file(path) else { continue };
@@ -88,10 +97,7 @@ impl Session {
     /// Undoes the change: its files go back to how they were before the AI job. A file edited again
     /// since then is left alone (undoing would lose those edits); those are returned.
     pub fn reject_change(&mut self, id: &ChangeId) -> Result<Vec<FilePath>> {
-        let c = self.change(id)?.clone();
-        if c.status != ChangeStatus::Pending {
-            bail!("this AI change was already {}", if c.status == ChangeStatus::Accepted { "accepted" } else { "rejected" });
-        }
+        let c = self.pending_change(id)?;
         let mut skipped = Vec::new();
         for path in &c.files {
             let abs = self.state.repo.join(path);
@@ -111,6 +117,14 @@ impl Session {
         self.set_change_status(id, ChangeStatus::Rejected);
         self.refresh(None)?;
         Ok(skipped)
+    }
+
+    /// Leaves the change as it is, without deciding about it: it leaves To do, the code stays and the
+    /// lines it wrote are reviewed like the rest. For a change too old to undo or to accept as a whole.
+    pub fn dismiss_change(&mut self, id: &ChangeId) -> Result<()> {
+        self.pending_change(id)?;
+        self.set_change_status(id, ChangeStatus::Dismissed);
+        self.save()
     }
 
     fn set_change_status(&mut self, id: &ChangeId, status: ChangeStatus) {
@@ -185,6 +199,21 @@ mod tests {
         assert_eq!(status(&s, "a.rs", 3), Some(MarkStatus::Accepted));
         assert_eq!(status(&s, "b.rs", 1), Some(MarkStatus::Accepted));
         assert_eq!(status(&s, "a.rs", 2), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn dismissing_keeps_the_code_and_marks_nothing() {
+        let dir = repo("dismiss");
+        let mut s = open(&dir);
+        let id = ai_edit(&mut s, &dir);
+        s.dismiss_change(&id).unwrap();
+        assert_eq!(s.change(&id).unwrap().status, ChangeStatus::Dismissed);
+        assert!(dir.join("b.rs").exists());
+        assert_eq!(status(&s, "a.rs", 3), None);
+        assert!(s.accept_change(&id).is_err());
+        assert!(s.reject_change(&id).is_err());
+        assert!(s.dismiss_change(&id).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

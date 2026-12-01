@@ -1,6 +1,5 @@
-import { editFile, revealLine } from './actions';
-import { go } from './nav';
 import { findPathRefs, PathRef } from './path-ref';
+import { showFile } from './show-file';
 import { app } from './state.svelte';
 
 /** Repo-relative path a mention points at, or null when it isn't a file of this repository.
@@ -42,16 +41,6 @@ export function linkCodeSpan(code: string, html: string): string {
   return ref && path ? open(path, ref.line, html) + '</a>' : html;
 }
 
-const lineInDiff = (path: string, line: number) => app.files.get(path)?.hunks.some((h) => h.lines.some((l) => l.newNo === line)) ?? false;
-
-/** Shows a mentioned file: the diff where it has that line, otherwise the file itself. */
-function show(path: string, line: number | null) {
-  if (line != null && lineInDiff(path, line)) revealLine(path, 'new', line);
-  else if (line == null && app.files.has(path)) go({ kind: 'file', path });
-  else if (app.files.get(path)?.status === 'deleted') go({ kind: 'file', path });
-  else editFile(path, line);
-}
-
 /** One listener for every rendered AI text; returns the cleanup. */
 export function handlePathLinks(): () => void {
   const onClick = (e: MouseEvent) => {
@@ -59,7 +48,7 @@ export function handlePathLinks(): () => void {
     if (!a?.dataset.path) return;
     e.preventDefault();
     e.stopPropagation();
-    show(a.dataset.path, a.dataset.line ? Number(a.dataset.line) : null);
+    showFile(a.dataset.path, a.dataset.line ? Number(a.dataset.line) : null);
   };
   document.addEventListener('click', onClick, true);
   return () => document.removeEventListener('click', onClick, true);

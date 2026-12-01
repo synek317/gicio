@@ -10,7 +10,8 @@
 
   /** Every command in one searchable list (⌘K / ⌘⇧P); as help (? / F1), only the keyboard shortcuts and
    *  what the mouse does. */
-  let query = $state('');
+  let query = $state(palette.prefill);
+  palette.prefill = '';
   let index = $state(0);
   let input: HTMLInputElement | undefined = $state();
   let list: HTMLElement | undefined = $state();
