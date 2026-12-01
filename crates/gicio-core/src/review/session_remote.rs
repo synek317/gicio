@@ -39,7 +39,7 @@ impl Session {
             });
             let id = self.state.next_thread_id();
             let status = if d.resolved { ThreadStatus::Resolved } else { ThreadStatus::Open };
-            self.state.threads.push(Thread { id, chunk: None, anchor, status, allow_edits: true, messages, busy: false, remote: Some(d.thread) });
+            self.state.threads.push(Thread { id, chunk: None, anchor, status, allow_edits: true, messages, busy: false, remote: Some(d.thread), ai: None });
         }
         if added > 0 {
             // Forge lines count in the request's commits; local edits may have moved the code.

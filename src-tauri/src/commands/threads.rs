@@ -1,12 +1,12 @@
 use crate::command_error::CommandError;
 use crate::jobs::spawn_thread_job;
+use crate::off_main::off_main;
 use crate::publish::{err, publish};
-use crate::state::AppState;
 use gicio_core::diff::Side;
 use gicio_core::domain::{ChunkId, FilePath, ThreadId};
 use gicio_core::review::{Anchor, Author, Message, MessageKind, Session, Snapshot, ThreadStatus};
 use serde::Deserialize;
-use tauri::{AppHandle, State};
+use tauri::AppHandle;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -33,34 +33,45 @@ fn excerpt(s: &Session, a: &AnchorInput) -> String {
 }
 
 #[tauri::command]
-pub fn create_thread(app: AppHandle, state: State<'_, AppState>, chunk: Option<ChunkId>, anchor: Option<AnchorInput>, allow_edits: bool) -> Result<ThreadId, CommandError> {
-    let mut s = state.session()?;
-    let anchor = anchor.map(|a| Anchor { excerpt: excerpt(&s, &a), path: a.path, side: a.side, start: a.start, end: a.end, outdated: false });
-    let id = s.create_thread(chunk, anchor, allow_edits);
-    publish(&app, &s);
-    Ok(id)
+pub async fn create_thread(app: AppHandle, chunk: Option<ChunkId>, anchor: Option<AnchorInput>, allow_edits: bool) -> Result<ThreadId, CommandError> {
+    off_main(&app, move |app, state| {
+        let mut s = state.session()?;
+        let anchor = anchor.map(|a| Anchor { excerpt: excerpt(&s, &a), path: a.path, side: a.side, start: a.start, end: a.end, outdated: false });
+        let id = s.create_thread(chunk, anchor, allow_edits);
+        publish(app, &s);
+        Ok(id)
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn set_thread_status(app: AppHandle, state: State<'_, AppState>, thread: ThreadId, status: ThreadStatus) -> Result<Snapshot, CommandError> {
-    let mut s = state.session()?;
-    s.thread_mut(&thread).map_err(err)?.status = status;
-    Ok(publish(&app, &s))
+pub async fn set_thread_status(app: AppHandle, thread: ThreadId, status: ThreadStatus) -> Result<Snapshot, CommandError> {
+    off_main(&app, move |app, state| {
+        let mut s = state.session()?;
+        s.thread_mut(&thread).map_err(err)?.status = status;
+        Ok(publish(app, &s))
+    })
+    .await
 }
 
 /// Adds the reviewer's message (which reopens a resolved thread) and, when asked, starts an AI job for it.
 #[tauri::command]
-pub fn send_message(app: AppHandle, state: State<'_, AppState>, thread: ThreadId, body: String, mode: SendMode, allow_edits: Option<bool>) -> Result<Snapshot, CommandError> {
-    let mut s = state.session()?;
-    s.ensure_not_busy(&thread).map_err(err)?;
-    s.push_message(&thread, Message::new(Author::Human, MessageKind::Text, body.trim())).map_err(err)?;
-    let t = s.thread_mut(&thread).map_err(err)?;
-    t.status = ThreadStatus::Open;
-    if let Some(a) = allow_edits {
-        t.allow_edits = a;
-    }
-    let snap = publish(&app, &s);
-    drop(s);
+pub async fn send_message(app: AppHandle, thread: ThreadId, body: String, mode: SendMode, allow_edits: Option<bool>) -> Result<Snapshot, CommandError> {
+    let snap = off_main(&app, {
+        let (thread, body) = (thread.clone(), body.clone());
+        move |app, state| {
+            let mut s = state.session()?;
+            s.ensure_not_busy(&thread).map_err(err)?;
+            s.push_message(&thread, Message::new(Author::Human, MessageKind::Text, body.trim())).map_err(err)?;
+            let t = s.thread_mut(&thread).map_err(err)?;
+            t.status = ThreadStatus::Open;
+            if let Some(a) = allow_edits {
+                t.allow_edits = a;
+            }
+            Ok(publish(app, &s))
+        }
+    })
+    .await?;
     if mode == SendMode::Ask {
         spawn_thread_job(app, thread, body.trim().to_string());
     }

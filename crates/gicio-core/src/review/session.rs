@@ -176,6 +176,11 @@ impl Session {
         self.version += 1;
     }
 
+    /// Grows with every change of the review, so a change made meanwhile can be noticed.
+    pub(super) fn version(&self) -> u64 {
+        self.version
+    }
+
     pub fn save(&self) -> Result<()> {
         store::save(&self.store_path, &self.state)
     }
@@ -221,6 +226,11 @@ impl Session {
     /// Re-reads the working tree. `follow_up` decides where brand-new hunks land.
     pub fn refresh(&mut self, follow_up: Option<(Option<ChunkId>, String, Option<ThreadId>)>) -> Result<RefreshReport> {
         let files = load_diff(&self.state.repo, &self.state.base_commit, self.state.diff_options)?;
+        self.install_diff(files, follow_up)
+    }
+
+    /// Puts a freshly read diff in place of the current one, and stages and saves what that changes.
+    pub(super) fn install_diff(&mut self, files: Vec<FileDiff>, follow_up: Option<(Option<ChunkId>, String, Option<ThreadId>)>) -> Result<RefreshReport> {
         if self.state.stage_mode == StageMode::Index {
             // A file that is back to its base version must not stay staged.
             for gone in self.files.iter().filter(|f| !files.iter().any(|n| n.path == f.path)) {
@@ -489,7 +499,7 @@ impl Session {
 
     pub fn create_thread(&mut self, chunk: Option<ChunkId>, anchor: Option<Anchor>, allow_edits: bool) -> ThreadId {
         let id = self.state.next_thread_id();
-        self.state.threads.push(Thread { id: id.clone(), chunk, anchor, status: ThreadStatus::Open, allow_edits, messages: Vec::new(), busy: false, remote: None });
+        self.state.threads.push(Thread { id: id.clone(), chunk, anchor, status: ThreadStatus::Open, allow_edits, messages: Vec::new(), busy: false, remote: None, ai: None });
         self.touch();
         id
     }

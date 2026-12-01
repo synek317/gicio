@@ -1,6 +1,6 @@
 use super::{instructions_prompt, ExtraInstructions};
 use crate::domain::ThreadId;
-use crate::review::{Author, MessageKind, Session};
+use crate::review::{Author, Message, MessageKind, Session};
 use anyhow::Result;
 
 const MAX_CHUNK_DIFF_LINES: usize = 400;
@@ -52,29 +52,39 @@ pub fn build_ask_prompt(session: &Session, thread_id: &ThreadId, extra: &ExtraIn
 
     out.push_str("Conversation (oldest first):\n");
     for m in &thread.messages {
-        let who = match (&m.author, m.kind) {
-            (_, MessageKind::CodeChanged) => "[system]".to_string(),
-            (Author::Human, _) => "Reviewer".to_string(),
-            (Author::Ai { .. }, _) => "You".to_string(),
-            (Author::System, _) => "[system]".to_string(),
-            (Author::Remote { login }, _) => format!("@{login} (on the pull request)"),
-        };
-        out.push_str(&format!("{who}: {}\n\n", m.body));
+        out.push_str(&message_line(m));
     }
 
     out.push_str(&instructions_prompt(&st.repo, &st.backend.engine, extra));
-    out.push_str(if thread.allow_edits {
+    out.push_str(reply_rule(thread.allow_edits));
+    out.push_str(ANSWER_STYLE);
+    Ok(out)
+}
+
+/// A thread message as the AI reads it.
+pub(super) fn message_line(m: &Message) -> String {
+    let who = match (&m.author, m.kind) {
+        (_, MessageKind::CodeChanged) => "[system]".to_string(),
+        (Author::Human, _) => "Reviewer".to_string(),
+        (Author::Ai { .. }, _) => "You".to_string(),
+        (Author::System, _) => "[system]".to_string(),
+        (Author::Remote { login }, _) => format!("@{login} (on the pull request)"),
+    };
+    format!("{who}: {}\n\n", m.body)
+}
+
+/// What the AI may do with the reviewer's latest message in a thread.
+pub(super) fn reply_rule(allow_edits: bool) -> &'static str {
+    if allow_edits {
         "\nReply to the reviewer's latest message. If they ask for a change, or you find a real problem while answering, \
          fix it by editing files in the working tree: minimal, focused edits, nothing unrelated. Never commit, stage, \
          stash, checkout or otherwise change git state.\n"
     } else {
         "\nReply to the reviewer's latest message. You CANNOT modify files in this conversation (editing is turned off). If the reviewer asks for a change, do not say you will do it: say in one sentence that editing is off here and they can tick \"AI may edit code\"; you may describe the change briefly.\n"
-    });
-    out.push_str(
-        "Your final message is shown verbatim to the reviewer, in the reviewer's language. Be brief and strictly on topic: \
-         answer exactly what was asked, no preamble, no restating the question, no recap of the code, no generic advice. \
-         A few sentences or a short list; include code only when it is the answer. If you changed code, end with one line \
-         saying what you changed.\n",
-    );
-    Ok(out)
+    }
 }
+
+pub(super) const ANSWER_STYLE: &str = "Your final message is shown verbatim to the reviewer, in the reviewer's language. Be brief and strictly on topic: \
+     answer exactly what was asked, no preamble, no restating the question, no recap of the code, no generic advice. \
+     A few sentences or a short list; include code only when it is the answer. If you changed code, end with one line \
+     saying what you changed.\n";

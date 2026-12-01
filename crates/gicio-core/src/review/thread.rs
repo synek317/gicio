@@ -1,3 +1,4 @@
+use crate::ai::AiConversation;
 use crate::diff::Side;
 use crate::domain::{ChangeId, ChunkId, FilePath, ThreadId};
 use crate::pull_request::comments::{RemoteNoteId, RemoteThread};
@@ -84,6 +85,9 @@ pub struct Thread {
     /// The discussion this thread is on the pull or merge request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remote: Option<RemoteThread>,
+    /// The AI CLI conversation that answered here, for follow-ups to continue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ai: Option<AiConversation>,
 }
 
 impl Thread {
@@ -99,7 +103,7 @@ mod tests {
     use super::*;
 
     fn thread(messages: Vec<Message>) -> Thread {
-        Thread { id: ThreadId::from_raw("t1"), chunk: None, anchor: None, status: ThreadStatus::Open, allow_edits: true, messages, busy: false, remote: None }
+        Thread { id: ThreadId::from_raw("t1"), chunk: None, anchor: None, status: ThreadStatus::Open, allow_edits: true, messages, busy: false, remote: None, ai: None }
     }
 
     fn text(author: Author) -> Message {

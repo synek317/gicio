@@ -1,5 +1,6 @@
 use crate::command_error::CommandError;
 use crate::jobs::run_tool_job;
+use crate::off_main::off_main;
 use crate::publish::err;
 use crate::state::{AppState, LspSlot};
 use gicio_core::domain::{FilePath, RepoRoot};
@@ -90,10 +91,13 @@ pub async fn lsp_install(app: AppHandle, state: State<'_, AppState>) -> Result<(
 
 /// Starts the server again: after it failed, or after it was installed by hand.
 #[tauri::command]
-pub fn lsp_restart(app: AppHandle, state: State<'_, AppState>) -> Result<(), CommandError> {
-    let root = state.session()?.state.repo.clone();
-    start_lsp(app, root);
-    Ok(())
+pub async fn lsp_restart(app: AppHandle) -> Result<(), CommandError> {
+    off_main(&app, |app, state| {
+        let root = state.session()?.state.repo.clone();
+        start_lsp(app.clone(), root);
+        Ok(())
+    })
+    .await
 }
 
 /// The running server, if it understands `path`.
@@ -168,11 +172,14 @@ pub async fn lsp_rename(app: tauri::AppHandle, state: State<'_, AppState>, path:
         paths.dedup();
         (paths, moved, ops.iter().map(|o| o.edit_count()).sum())
     };
-    {
+    let renamed = paths.clone();
+    off_main(&app, move |app, state| {
         let mut s = state.session()?;
-        s.record_rename(&paths, &moved, keep_accepted, after, || gicio_core::lsp::apply_file_ops(&ops)).map_err(err)?;
-        crate::publish::publish(&app, &s);
-    }
+        s.record_rename(&renamed, &moved, keep_accepted, after, || gicio_core::lsp::apply_file_ops(&ops)).map_err(err)?;
+        crate::publish::publish(app, &s);
+        Ok(())
+    })
+    .await?;
     ls.files_changed(&paths).await;
     Ok(RenameResult { files: paths.len(), edits })
 }

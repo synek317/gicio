@@ -1,8 +1,8 @@
 use super::overview::{change_diff, change_overview};
 use super::{instructions_prompt, ExtraInstructions};
-use crate::review::{Author, MessageKind, Session};
+use crate::review::{Author, Message, MessageKind, Session};
 
-const STYLE: &str = "Write in the reviewer's language. Be brief and strictly on topic: no preamble, no restating the question, \
+pub(super) const STYLE: &str = "Write in the reviewer's language. Be brief and strictly on topic: no preamble, no restating the question, \
                      no generic advice. Use short markdown.";
 
 /// Free conversation about the whole change, outside any particular review step.
@@ -15,23 +15,33 @@ pub fn build_chat_prompt(s: &Session, extra: &ExtraInstructions, allow_edits: bo
     }
     out.push_str("\nConversation (oldest first):\n");
     for m in &s.state.chat {
-        let who = match (&m.author, m.kind) {
-            (_, MessageKind::CodeChanged) | (Author::System, _) => "[system]",
-            (Author::Human, _) => "Reviewer",
-            (Author::Ai { .. }, _) => "You",
-            (Author::Remote { .. }, _) => "Someone on the pull request",
-        };
-        out.push_str(&format!("{who}: {}\n\n", m.body));
+        out.push_str(&message_line(m));
     }
     out.push_str(&instructions_prompt(&s.state.repo, &s.state.backend.engine, extra));
-    out.push_str(if allow_edits {
+    out.push_str(reply_rule(allow_edits));
+    out.push_str(STYLE);
+    out
+}
+
+/// A Chat tab message as the AI reads it.
+pub(super) fn message_line(m: &Message) -> String {
+    let who = match (&m.author, m.kind) {
+        (_, MessageKind::CodeChanged) | (Author::System, _) => "[system]",
+        (Author::Human, _) => "Reviewer",
+        (Author::Ai { .. }, _) => "You",
+        (Author::Remote { .. }, _) => "Someone on the pull request",
+    };
+    format!("{who}: {}\n\n", m.body)
+}
+
+/// What the AI may do with the reviewer's latest message in the Chat tab.
+pub(super) fn reply_rule(allow_edits: bool) -> &'static str {
+    if allow_edits {
         "\nReply to the reviewer's latest message. If they ask for a change, edit files in the working tree (focused, \
          nothing unrelated; never commit or change git state) and end with one line saying what you changed.\n"
     } else {
         "\nReply to the reviewer's latest message. You CANNOT modify files in this conversation (editing is turned off). If the reviewer asks for a change, do not say you will do it: say in one sentence that editing is off here and they can tick \"AI may edit code\"; you may describe the change briefly.\n"
-    });
-    out.push_str(STYLE);
-    out
+    }
 }
 
 /// One-shot summary of the whole change for the reviewer.

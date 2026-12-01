@@ -1,5 +1,5 @@
 use super::programs::{login_path, resolve_program};
-use super::{AccessMode, AiBackend, Engine};
+use super::{AccessMode, AiBackend, AiSessionId, CliSession, Engine};
 use crate::domain::RepoRoot;
 use anyhow::{anyhow, bail, Result};
 use crate::process::async_command;
@@ -23,10 +23,21 @@ pub enum Output {
     Stdout,
 }
 
+/// Where the id of the call's CLI conversation comes from.
+pub enum SessionOut {
+    /// A one-off call, or a CLI that cannot continue conversations.
+    Untracked,
+    /// Chosen by us or resumed.
+    Known(AiSessionId),
+    /// Printed by the CLI to stderr (Codex starting a new session).
+    Printed,
+}
+
 pub struct Prepared {
     pub cmd: Command,
     pub stdin: Option<String>,
     pub output: Output,
+    pub session: SessionOut,
 }
 
 fn program(name: &str) -> Result<Command> {
@@ -57,9 +68,25 @@ fn shell(command: &str) -> Command {
     c
 }
 
+/// For CLIs that let us choose the id of a new conversation (`--session-id`); `resume` adds the
+/// arguments that continue one.
+fn chosen_session(c: &mut Command, session: CliSession, resume: impl FnOnce(&mut Command, &AiSessionId)) -> SessionOut {
+    match session {
+        CliSession::OneOff => SessionOut::Untracked,
+        CliSession::Start(id) => {
+            c.args(["--session-id", id.as_str()]);
+            SessionOut::Known(id.clone())
+        }
+        CliSession::Resume(id) => {
+            resume(c, id);
+            SessionOut::Known(id.clone())
+        }
+    }
+}
+
 /// Builds the CLI invocation for one non-interactive AI turn. With `partial`, a CLI that can is asked
 /// to report its answer while writing it.
-pub fn prepare(backend: &AiBackend, repo: &RepoRoot, prompt: &str, mode: AccessMode, partial: bool) -> Result<Prepared> {
+pub fn prepare(backend: &AiBackend, repo: &RepoRoot, prompt: &str, mode: AccessMode, partial: bool, session: CliSession) -> Result<Prepared> {
     let model = backend.model.as_ref().map(|m| m.as_str());
     let edit = mode == AccessMode::Edit;
     let mut prepared = match &backend.engine {
@@ -69,6 +96,9 @@ pub fn prepare(backend: &AiBackend, repo: &RepoRoot, prompt: &str, mode: AccessM
             if partial {
                 c.arg("--include-partial-messages");
             }
+            let session = chosen_session(&mut c, session, |c, id| {
+                c.args(["--resume", id.as_str()]);
+            });
             if let Some(m) = model {
                 c.args(["--model", m]);
             }
@@ -82,13 +112,26 @@ pub fn prepare(backend: &AiBackend, repo: &RepoRoot, prompt: &str, mode: AccessM
                 c.arg("--allowedTools").args(CLAUDE_READ_TOOLS);
                 c.arg("--disallowedTools").args(["Edit", "MultiEdit", "Write", "NotebookEdit", "Bash"]);
             }
-            Prepared { cmd: c, stdin: Some(prompt.to_string()), output: Output::ClaudeStream }
+            Prepared { cmd: c, stdin: Some(prompt.to_string()), output: Output::ClaudeStream, session }
         }
         Engine::Codex => {
             let mut c = program("codex")?;
             let out = temp_file("codex");
-            c.args(["exec", "--color", "never", "--skip-git-repo-check"]);
-            c.args(["--sandbox", if edit { "workspace-write" } else { "read-only" }]);
+            let sandbox = if edit { "workspace-write" } else { "read-only" };
+            c.arg("exec");
+            // `exec resume` takes neither `--color` nor `--sandbox`; the sandbox is set as config there.
+            let session = match session {
+                CliSession::Resume(id) => {
+                    c.args(["resume", id.as_str()]);
+                    c.args(["-c", &format!("sandbox_mode=\"{sandbox}\"")]);
+                    SessionOut::Known(id.clone())
+                }
+                start_or_one_off => {
+                    c.args(["--color", "never", "--sandbox", sandbox]);
+                    if matches!(start_or_one_off, CliSession::Start(_)) { SessionOut::Printed } else { SessionOut::Untracked }
+                }
+            };
+            c.arg("--skip-git-repo-check");
             c.arg("--output-last-message").arg(&out);
             if let Some(m) = model {
                 c.args(["--model", m]);
@@ -97,11 +140,15 @@ pub fn prepare(backend: &AiBackend, repo: &RepoRoot, prompt: &str, mode: AccessM
                 c.args(["-c", &format!("model_reasoning_effort=\"{}\"", e.codex())]);
             }
             c.arg("-");
-            Prepared { cmd: c, stdin: Some(prompt.to_string()), output: Output::LastMessageFile(out) }
+            Prepared { cmd: c, stdin: Some(prompt.to_string()), output: Output::LastMessageFile(out), session }
         }
         Engine::Copilot => {
             let mut c = program("copilot")?;
             c.args(["-s", "--no-color"]).arg("-p").arg(prompt);
+            // `--session-id` with a missing id would quietly start a new conversation; `--resume` fails instead.
+            let session = chosen_session(&mut c, session, |c, id| {
+                c.arg(format!("--resume={id}"));
+            });
             if let Some(m) = model {
                 c.args(["--model", m]);
             }
@@ -112,7 +159,7 @@ pub fn prepare(backend: &AiBackend, repo: &RepoRoot, prompt: &str, mode: AccessM
             if !edit {
                 c.args(["--deny-tool", "write", "--deny-tool", "shell"]);
             }
-            Prepared { cmd: c, stdin: None, output: Output::Stdout }
+            Prepared { cmd: c, stdin: None, output: Output::Stdout, session }
         }
         Engine::Custom { command } => {
             let mut c = shell(command.as_str());
@@ -121,7 +168,7 @@ pub fn prepare(backend: &AiBackend, repo: &RepoRoot, prompt: &str, mode: AccessM
             if let Some(m) = model {
                 c.env("GICIO_MODEL", m);
             }
-            Prepared { cmd: c, stdin: Some(prompt.to_string()), output: Output::Stdout }
+            Prepared { cmd: c, stdin: Some(prompt.to_string()), output: Output::Stdout, session: SessionOut::Untracked }
         }
         Engine::NoAi => bail!("This review runs without AI. Choose an AI in the review settings to use it."),
     };

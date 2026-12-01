@@ -4,11 +4,14 @@ mod dock_icon;
 mod jobs;
 mod launch;
 mod mouse_nav;
+mod off_main;
 mod publish;
+mod reread;
 mod settings;
 mod settings_file;
 mod state;
 mod watch;
+mod worktree_before;
 
 use state::AppState;
 

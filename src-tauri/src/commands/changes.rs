@@ -1,15 +1,15 @@
 use crate::command_error::CommandError;
+use crate::off_main::off_main;
 use crate::publish::{err, publish};
-use crate::state::AppState;
 use gicio_core::diff::FileDiff;
 use gicio_core::domain::{ChangeId, FilePath};
 use gicio_core::review::{Author, Message, MessageKind, Session, Snapshot};
-use tauri::{AppHandle, State};
+use tauri::AppHandle;
 
 /// What one AI job changed: each file before it against right after it.
 #[tauri::command]
-pub fn change_diff(state: State<'_, AppState>, id: ChangeId) -> Result<Vec<FileDiff>, CommandError> {
-    state.session()?.change_diff(&id).map_err(err)
+pub async fn change_diff(app: AppHandle, id: ChangeId) -> Result<Vec<FileDiff>, CommandError> {
+    off_main(&app, move |_, state| state.session()?.change_diff(&id).map_err(err)).await
 }
 
 /// A note about the reviewer's decision in the conversation the change came from.
@@ -25,20 +25,26 @@ fn note(s: &mut Session, id: &ChangeId, body: String) {
 
 /// Keeps an AI change: the lines it wrote count as reviewed.
 #[tauri::command]
-pub fn accept_change(app: AppHandle, state: State<'_, AppState>, id: ChangeId) -> Result<Snapshot, CommandError> {
-    let mut s = state.session()?;
-    s.accept_change(&id).map_err(err)?;
-    let files = s.change_files(&id);
-    note(&mut s, &id, format!("You kept the changes in {files}."));
-    Ok(publish(&app, &s))
+pub async fn accept_change(app: AppHandle, id: ChangeId) -> Result<Snapshot, CommandError> {
+    off_main(&app, move |app, state| {
+        let mut s = state.session()?;
+        s.accept_change(&id).map_err(err)?;
+        let files = s.change_files(&id);
+        note(&mut s, &id, format!("You kept the changes in {files}."));
+        Ok(publish(app, &s))
+    })
+    .await
 }
 
 /// Undoes an AI change; returns the files left alone because they were edited again since.
 #[tauri::command]
-pub fn reject_change(app: AppHandle, state: State<'_, AppState>, id: ChangeId) -> Result<(Snapshot, Vec<FilePath>), CommandError> {
-    let mut s = state.session()?;
-    let skipped = s.reject_change(&id).map_err(err)?;
-    let files = s.change_files(&id);
-    note(&mut s, &id, format!("You undid the changes in {files}."));
-    Ok((publish(&app, &s), skipped))
+pub async fn reject_change(app: AppHandle, id: ChangeId) -> Result<(Snapshot, Vec<FilePath>), CommandError> {
+    off_main(&app, move |app, state| {
+        let mut s = state.session()?;
+        let skipped = s.reject_change(&id).map_err(err)?;
+        let files = s.change_files(&id);
+        note(&mut s, &id, format!("You undid the changes in {files}."));
+        Ok((publish(app, &s), skipped))
+    })
+    .await
 }

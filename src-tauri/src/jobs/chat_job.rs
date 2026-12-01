@@ -2,7 +2,7 @@ use crate::command_error::CommandError;
 use super::{JobKind, JobStatus, Jobs};
 use crate::publish::publish;
 use crate::state::AppState;
-use gicio_core::ai::{self, AccessMode};
+use gicio_core::ai::{self, AccessMode, AiConversation, TurnPrompt};
 use gicio_core::review::{Author, Message, MessageKind};
 use tauri::{AppHandle, Manager};
 
@@ -24,13 +24,19 @@ pub fn spawn_chat_job(app: AppHandle, req: ChatRequest, title: String) {
         let prepared = (|| -> Result<_, CommandError> {
             let mut s = state.session()?;
             let (prompt, mode) = match req {
+                // A one-off: nobody follows a summary up.
                 ChatRequest::Summary => {
                     s.summary_busy = true;
-                    (ai::build_summary_prompt(&s, &extra, &state.settings.skip_filter()), AccessMode::ReadOnly)
+                    (TurnPrompt { full: ai::build_summary_prompt(&s, &extra, &state.settings.skip_filter()), follow_up: None }, AccessMode::ReadOnly)
                 }
                 ChatRequest::Message { allow_edits } => {
                     s.chat_busy = true;
-                    (ai::build_chat_prompt(&s, &extra, allow_edits), if allow_edits { AccessMode::Edit } else { AccessMode::ReadOnly })
+                    let prompt = ai::build_chat_turn(&s, &extra, allow_edits);
+                    if prompt.follow_up.is_none() {
+                        // Starting afresh: the old conversation (another AI's, or a cleared chat's) is done.
+                        s.state.chat_ai = None;
+                    }
+                    (prompt, if allow_edits { AccessMode::Edit } else { AccessMode::ReadOnly })
                 }
             };
             s.touch();
@@ -46,16 +52,16 @@ pub fn spawn_chat_job(app: AppHandle, req: ChatRequest, title: String) {
         // What the working tree looked like, to show (and undo) what this answer changed.
         let before = if mode == AccessMode::Edit { gicio_core::git::worktree_tree(&repo).ok() } else { None };
         let cancel = state.jobs.start(&app, &job);
-        let answer = ai::run_streaming(&backend, &repo, &prompt, mode, Jobs::sink(&app, &job), Some(cancel)).await;
+        let answer = ai::run_conversation(&backend, &repo, &prompt, mode, Jobs::sink(&app, &job), Some(cancel)).await;
         let status = match &answer {
             Ok(_) => JobStatus::Done,
             Err(e) if e.to_string().contains("stopped") => JobStatus::Cancelled,
             Err(_) => JobStatus::Failed,
         };
         if let Ok(mut s) = state.session() {
-            let msg = match answer {
-                Ok(text) => Message::new(Author::Ai { backend: backend.label() }, MessageKind::Text, text.trim()),
-                Err(e) => Message::new(Author::System, MessageKind::Error, format!("{e:#}")),
+            let (msg, session) = match answer {
+                Ok(reply) => (Message::new(Author::Ai { backend: backend.label() }, MessageKind::Text, reply.text.trim()), reply.session),
+                Err(e) => (Message::new(Author::System, MessageKind::Error, format!("{e:#}")), None),
             };
             match req {
                 ChatRequest::Summary => {
@@ -68,7 +74,12 @@ pub fn spawn_chat_job(app: AppHandle, req: ChatRequest, title: String) {
                 }
                 ChatRequest::Message { allow_edits } => {
                     s.chat_busy = false;
+                    let answered = msg.kind == MessageKind::Text;
                     s.state.chat.push(msg);
+                    if answered {
+                        let seen = s.state.chat.len();
+                        s.state.chat_ai = session.map(|id| AiConversation { engine: backend.engine.clone(), id, seen });
+                    }
                     if allow_edits {
                         let short: String = title.chars().take(60).collect();
                         let _ = s.refresh(Some((None, format!("From chat: {short}"), None)));

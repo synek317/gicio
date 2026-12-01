@@ -29,6 +29,9 @@ pub struct ReviewState {
     /// Free conversation about the whole change (the Chat tab).
     #[serde(default)]
     pub chat: Vec<Message>,
+    /// The AI CLI conversation that answered in the Chat tab, for follow-ups to continue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat_ai: Option<crate::ai::AiConversation>,
     #[serde(default)]
     pub summary: Option<Message>,
     #[serde(default)]
@@ -63,7 +66,7 @@ pub struct ReviewState {
 
 impl ReviewState {
     pub fn new(repo: RepoRoot, base_ref: GitRef, base_commit: CommitId, backend: AiBackend) -> Self {
-        Self { repo, base_ref, base_commit, backend, chunks: Vec::new(), marks: Marks::default(), threads: Vec::new(), planned_by_ai: false, step_count: Default::default(), file_split: Default::default(), diff_options: Default::default(), stage_mode: Default::default(), chat: Vec::new(), summary: None, findings: Vec::new(), changes: Vec::new(), line_signature: Vec::new(), last_chunk: None, intent: None, intent_check: None, pull_request: None, ai_conclusions: None, created_at: Some(Timestamp::now()), next_id: 1 }
+        Self { repo, base_ref, base_commit, backend, chunks: Vec::new(), marks: Marks::default(), threads: Vec::new(), planned_by_ai: false, step_count: Default::default(), file_split: Default::default(), diff_options: Default::default(), stage_mode: Default::default(), chat: Vec::new(), chat_ai: None, summary: None, findings: Vec::new(), changes: Vec::new(), line_signature: Vec::new(), last_chunk: None, intent: None, intent_check: None, pull_request: None, ai_conclusions: None, created_at: Some(Timestamp::now()), next_id: 1 }
     }
 
     fn next(&mut self) -> u64 {

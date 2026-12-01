@@ -1,5 +1,6 @@
 use crate::command_error::CommandError;
 use crate::jobs::JobId;
+use crate::off_main::{blocking, off_main};
 use crate::publish::publish;
 use crate::state::AppState;
 use gicio_core::ai::AiBackend;
@@ -18,17 +19,20 @@ pub fn cancel_job(app: AppHandle, state: State<'_, AppState>, id: JobId) {
 
 /// Switches engine, model or reasoning effort for the following AI calls.
 #[tauri::command]
-pub fn set_backend(app: AppHandle, state: State<'_, AppState>, backend: AiBackend) -> Result<Snapshot, CommandError> {
-    let mut s = state.session()?;
-    s.state.backend = backend;
-    s.touch();
-    Ok(publish(&app, &s))
+pub async fn set_backend(app: AppHandle, backend: AiBackend) -> Result<Snapshot, CommandError> {
+    off_main(&app, move |app, state| {
+        let mut s = state.session()?;
+        s.state.backend = backend;
+        s.touch();
+        Ok(publish(app, &s))
+    })
+    .await
 }
 
 /// Which AI command-line tools can be found (the app's PATH plus the usual install locations).
 #[tauri::command]
-pub fn ai_tools() -> std::collections::HashMap<&'static str, bool> {
-    ["claude", "codex", "copilot"].into_iter().map(|t| (t, gicio_core::ai::resolve_program(t).is_some())).collect()
+pub async fn ai_tools() -> Result<std::collections::HashMap<&'static str, bool>, CommandError> {
+    blocking(|| Ok(["claude", "codex", "copilot"].into_iter().map(|t| (t, gicio_core::ai::resolve_program(t).is_some())).collect())).await
 }
 
 /// Models the given AI command-line tool names in its help, for suggestions in the model picker.
